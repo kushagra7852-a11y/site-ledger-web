@@ -470,7 +470,7 @@ const decKey=sid=>`${S.pid}__${sid}`;
 function subState(s){ const d=(S.decisions||{})[decKey(s.id)]; if(d) return {k:d.outcome,l:OUTCOME[d.outcome]?.[0]||"Decided",c:OUTCOME[d.outcome]?.[1]||"info",d};
   if(s.status==="draft") return {k:"draft",l:"Draft (not submitted)",c:"info"}; if(s.review&&s.review.rec) return {k:"rev",l:"Recommended — awaiting Admin decision",c:"warn"}; return {k:"sub",l:"Submitted — awaiting review",c:"warn"}; }
 const subAge=s=>s.submittedAt?daysBetween(String(s.submittedAt).slice(0,10),todayISO()):0;
-function subPendingFor(r=role()){ const v=q=>rqKind(q)!=="meas"; return subPend0(r)+(r==="admin"?rqSent().filter(v).length:r==="con"||r==="sup"?rqMine().filter(v).length:0); }
+function subPendingFor(r=role()){ const v=q=>rqKind(q)!=="meas"; return subPend0(r)+(r==="admin"||r==="eic"?rqForMe().filter(v).length:0)+(asker()?rqMine().filter(v).length:0); }
 function subPend0(r){ const L=S.subs||[]; if(r==="admin") return L.filter(s=>s.status!=="draft"&&!(S.decisions||{})[decKey(s.id)]).length;
   if(r==="eic"||r==="se") return L.filter(s=>s.status!=="draft"&&!(s.review&&s.review.rec)&&!(S.decisions||{})[decKey(s.id)]).length;
   if(r==="con"||r==="sup") return L.filter(s=>{ const d=(S.decisions||{})[decKey(s.id)]; return s.status==="draft"||(d&&d.outcome==="ret"&&!L.some(x=>x.parent===s.id)); }).length; return 0; }
@@ -480,26 +480,37 @@ async function subLog(s,action,note){ const h=[...(s.history||[]),{at:new Date()
    Contractor and supervisor use the same screens as the office, but what they save under projects/… is kept as a
    request in site/<work>/reqs. They see their own entries at once; the records change only when the Admin approves. */
 const propose=()=>["con","sup"].includes(role())&&!!S.canWriteBase;
+/* who approves what: measurements are finally approved by the Engineer-in-Charge of the work (by the owner only where no EIC
+   is given to it); everything else by the owner. Site engineer's measurements go to the EIC; EIC's own changes in bills and BOQ go to the owner. */
+const asksFor=p=>{ if(!S.canWriteBase||!/^projects\//.test(p)) return false; const r=realRole()==="admin"?(propose()?role():""):role(), k=p.split("/")[2]||""; return r==="con"||r==="sup"||(r==="se"&&k==="msheet")||(r==="eic"&&(k==="bills"||k==="boq")); };
+const asker=()=>propose()||["se","eic"].includes(realRole())&&!!S.canWriteBase;
+const myReq=q=>["se","eic"].includes(role())?q.by===S.me:!["se","eic"].includes(q.role);
+const hasEic=pid=>(S.team||[]).some(t=>t.role==="eic"&&t.active!==false&&(t.projects==="all"||(t.projects||[]).includes(pid)));
+const isEic=()=>realRole()==="eic"&&!!S.canWriteBase;
+const mayApprove=(q,pid=S.pid)=>{ const m=rqKind(q)==="msheet"; return isEic()?m:canApprove()&&!(m&&hasEic(pid)); };
+const BOQ_FIX=["rate","qty","unit","desc","sno"];
 const OPEN_REQ=["draft","sent","returned"], CT_OFFICE=()=>new Set([1,2,3].flatMap(i=>CT_FIELDS[i][1].map(f=>f[0])));
 const jeq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null), isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);
 const rqId=p=>p.split("/").slice(2).join("~")||"work";
 let layerFire=()=>{};
 function layerDb(raw){
-  const L=new Set(), pidOf=p=>{ const m=/^projects\/([^/]+)/.exec(p); return m&&propose()?m[1]:null; };
-  const open=pid=>pid===S.pid?(S.reqs||[]).filter(q=>OPEN_REQ.includes(q.status)):[];
+  const L=new Set(), pidOf=p=>{ const m=/^projects\/([^/]+)/.exec(p); return m&&asksFor(p)?m[1]:null; };
+  const open=pid=>pid===S.pid?(S.reqs||[]).filter(q=>OPEN_REQ.includes(q.status)&&myReq(q)):[];
+  const direct=async(p,x,whole)=>{ if(role()!=="eic"||!/^projects\/[^/]+\/boq\/[^/]+$/.test(p)) return false; const c=await raw.doc(p).get(); if(!c.exists) return false; const o=c.data(); return BOQ_FIX.every(k=>whole||k in x?jeq(o[k],x[k]):true); };
   const snap=(id,d)=>({id,exists:d!=null,data:()=>d==null?undefined:JSON.parse(JSON.stringify(d)),metadata:{fromCache:false}});
   const mixDoc=(p,s)=>{ const pid=pidOf(p); if(!pid||!s) return s; const q=open(pid).find(q=>q.path===p); return q?snap(s.id,q.op==="del"?null:q.data):s; };
-  const mixCol=(c,s)=>{ if(!s||!propose()) return s; const m=new Map(s.docs.map(d=>[d.id,d])); const pid=c==="projects"?S.pid:pidOf(c); if(!pid) return s;
+  const mixCol=(c,s)=>{ if(!s||!(c==="projects"?propose():pidOf(c))) return s; const m=new Map(s.docs.map(d=>[d.id,d])); const pid=c==="projects"?S.pid:pidOf(c); if(!pid) return s;
     for(const q of open(pid)){ const k=q.path.lastIndexOf("/"); if(q.path.slice(0,k)!==c) continue; const id=q.path.slice(k+1); if(q.op==="del") m.delete(id); else m.set(id,snap(id,q.data)); }
     const docs=[...m.values()]; return {docs,size:docs.length,empty:!docs.length,metadata:s.metadata,forEach:f=>docs.forEach(f)}; };
   const ask=async(p,op,data)=>{ const pid=pidOf(p), rf=raw.doc(`site/${pid}/reqs/${rqId(p)}`), old=(S.reqs||[]).find(q=>q.path===p&&OPEN_REQ.includes(q.status));
     let base=old?old.base??null:null; if(!old){ const b=await raw.doc(p).get(); base=b.exists?b.data():null; }
     if(p===`projects/${pid}`){ if(!base||op==="del") throw {code:"permission_denied"}; const off=CT_OFFICE(), ct={...(base.ct||{})}; for(const [k,v] of Object.entries(data.ct||{})) if(!off.has(k)) ct[k]=v; data={...base,ct}; if(jeq(ct,base.ct||{})) return; }
-    if(/\/boq\//.test(p)) throw {code:"permission_denied"};
+    if(/\/boq\//.test(p)&&propose()) throw {code:"permission_denied"};
+    if(old&&!myReq(old)){ toast("Another person's change to this entry is waiting for approval."); throw {code:"permission_denied"}; }
     if(op==="del"&&!base){ await rf.delete(); return; }
     await rf.set({path:p,op,data:op==="del"?null:data,base,status:"draft",by:S.me||"",byName:S.myName||"",role:role(),at:new Date().toISOString(),note:old?.note||""}); };
   const doc=(p,id0)=>{ const d=raw.doc(p); return {id:p.split("/").pop(),path:p,get:async()=>mixDoc(p,await d.get()),
-    set:x=>pidOf(p)?ask(p,"set",JSON.parse(JSON.stringify(x))):d.set(x), update:async x=>{ if(!pidOf(p)) return d.update(x); const c=mixDoc(p,await d.get()); return ask(p,"set",JSON.parse(JSON.stringify({...(c.exists?c.data():{}),...x}))); },
+    set:async x=>pidOf(p)&&!(await direct(p,x,true))?ask(p,"set",JSON.parse(JSON.stringify(x))):d.set(x), update:async x=>{ if(!pidOf(p)||await direct(p,x,false)) return d.update(x); const c=mixDoc(p,await d.get()); return ask(p,"set",JSON.parse(JSON.stringify({...(c.exists?c.data():{}),...x}))); },
     delete:()=>pidOf(p)?ask(p,"del",null):d.delete(), onSnapshot:(f,e)=>/^projects\//.test(p)?listen(d,s=>f(mixDoc(p,s)),e):d.onSnapshot(f,e), collection:c=>col(`${p}/${c}`)}; };
   const listen=(ref,f,e)=>{ const h={run:()=>{ if(h.s) f(h.s); }}; L.add(h); const un=ref.onSnapshot(s=>{ h.s=s; f(s); },e); return ()=>{ L.delete(h); un&&un(); }; };
   const col=c=>{ const r0=raw.collection(c), mine=/^projects(\/|$)/.test(c); if(!mine) return r0;
@@ -507,9 +518,9 @@ function layerDb(raw){
   layerFire=()=>[...L].forEach(h=>h.run());
   return {raw,collection:col,doc};
 }
-const RQ_ORD={work:0,bills:2,msheet:3,meas:4,tests:5,letters:6};
+const RQ_ORD={work:0,boq:1,bills:2,msheet:3,meas:4,tests:5,letters:6};
 const rqKind=q=>{ const a=q.path.split("/"); return a.length===2?"work":a.length>4?"meas":a[2]; };
-const RQ_N={work:"Firm details",bills:"Bill",msheet:"Measurement",meas:"Bill quantities",tests:"Test record",letters:"Letter"};
+const RQ_N={work:"Firm details",bills:"Bill",msheet:"Measurement",meas:"Bill quantities",boq:"BOQ item",tests:"Test record",letters:"Letter"};
 function rqChanges(q){ const out=[], a=q.base||{}, b=q.data||{}, LB=Object.fromEntries(CT_FIELDS.flatMap(g=>g[1].map(f=>[f[0],f[1]])));
   const A=rqKind(q)==="work"?a.ct||{}:a, B=rqKind(q)==="work"?b.ct||{}:b; for(const k of new Set([...Object.keys(A),...Object.keys(B)])) if(!jeq(A[k],B[k])&&!((A[k]==null||A[k]==="")&&(B[k]==null||B[k]===""))&&!["at","by","updatedAt","createdAt"].includes(k)) out.push([LB[k]||k,A[k],B[k]]); return out; }
 const rqVal=v=>v==null||v===""?"—":typeof v==="object"?(Array.isArray(v)?`${v.length} line(s)`:`${Object.keys(v).length} value(s)`):String(v).slice(0,80);
@@ -520,26 +531,30 @@ function rqText(q){ const k=rqKind(q), d=q.data||q.base||{}, B=Object.fromEntrie
       x:(d.rows||[]).map(r=>{ let f=[]; try{ f=mCheck(b,r)||[]; }catch{} return `${esc(r.d||"—")}: ${["n","l","b","h"].map(z=>r[z]).filter(z=>has(z)&&z!=="").join(" × ")||""} = ${q3(effQty(r))}${f.length?` <span style="color:var(--margin)">${esc(f.map(z=>z.msg).join("; "))}</span>`:""}`; }).join("<br>")}; }
   if(k==="bills") return {t:`${d.billNo||"Bill"}`,d:`${fmtD(d.from)} to ${fmtD(d.to||d.measDate)} · ${Object.keys(d.qty||{}).length} item(s) · <b>${inr0(rqGross(d))}</b>${d.finalisedAt?" · finalised by contractor":""}${(()=>{ try{ const R=docBillRows(proj(),{...d,id:q.path.split("/").pop()}).filter(r=>r.m); return ` · documents ${R.filter(r=>r.ok).length} of ${R.length}`; }catch{ return ""; } })()}`,w:"",x:Object.entries(d.qty||{}).map(([i,v])=>`${esc(B[i]?.sno||"")} ${esc(String(B[i]?.desc||i).slice(0,60))}: ${q3(v)} ${esc(B[i]?.unit||"")}`).join("<br>")};
   if(k==="meas"){ const b=B[q.path.split("/").pop()]||{}; return {t:`${b.sno||""} ${String(b.desc||"").slice(0,70)}`,d:`${(d.rows||[]).length} measurement line(s) in the bill`,w:"",x:""}; }
-  const C=rqChanges(q); return {t:k==="work"?RQ_N.work:d.title||d.name||d.subject||d.test||RQ_N[k],d:`${C.length} field(s)`,w:"",x:C.slice(0,40).map(([l,a,b])=>`${esc(l)}: ${q.base?`<s class="faint">${esc(rqVal(a))}</s> → `:""}${esc(rqVal(b))}`).join("<br>")}; }
+  const C=rqChanges(q); return {t:k==="work"?RQ_N.work:k==="boq"?`${d.sno||""} ${String(d.desc||"Item").slice(0,70)}`:d.title||d.name||d.subject||d.test||RQ_N[k],d:k==="boq"&&q.base&&C.length<6?C.map(([l,a,b])=>`${esc({rate:"Rate",qty:"Quantity",unit:"Unit",desc:"Description",sno:"Item no."}[l]||l)}: ${esc(rqVal(a))} → <b>${esc(rqVal(b))}</b>`).join("; "):`${C.length} field(s)`,w:"",x:C.slice(0,40).map(([l,a,b])=>`${esc(l)}: ${q.base?`<s class="faint">${esc(rqVal(a))}</s> → `:""}${esc(rqVal(b))}`).join("<br>")}; }
 function rqGross(d){ try{ return billCalc(d).total; }catch{ return num(d.gross); } }
 const rqSent=()=>(S.reqs||[]).filter(q=>q.status==="sent").sort((a,b)=>(RQ_ORD[rqKind(a)]??9)-(RQ_ORD[rqKind(b)]??9)||String(a.at).localeCompare(String(b.at)));
-const rqMine=()=>(S.reqs||[]).filter(q=>["draft","returned"].includes(q.status));
+const rqMine=()=>asker()?(S.reqs||[]).filter(q=>["draft","returned"].includes(q.status)&&myReq(q)):[];
+const rqForMe=()=>rqSent().filter(q=>mayApprove(q));
+/* a bill cannot be passed while a measurement of its items is still open */
+const billOpenMeas=(q,taken=[])=>{ const d=q.data||{}; return rqKind(q)!=="bills"||q.op==="del"?0:(S.reqs||[]).filter(z=>rqKind(z)==="msheet"&&OPEN_REQ.includes(z.status)&&!taken.includes(z)&&z.data&&(d.qty||{})[z.data.boqId]!=null&&(!d.to||String(z.data.date||"")<=d.to)).length; };
 const canApprove=()=>realRole()==="admin"&&!S.viewAs&&S.canWriteBase;
-function rqPanel(){ const pr=propose(), L=pr?(S.reqs||[]).filter(q=>OPEN_REQ.includes(q.status)).sort((a,b)=>(RQ_ORD[rqKind(a)]??9)-(RQ_ORD[rqKind(b)]??9)):rqSent(), mine=rqMine(); if(!L.length) return "";
-  const ad=canApprove(), vis=L.filter(q=>rqKind(q)!=="meas"), nW=L.filter(q=>rqText(q).w).length;
-  return `<div class="panel" id="rqP" style="display:flex;flex-direction:column;gap:10px;border-color:var(--carbon)"><div><h3>${pr?"Your entries waiting for approval":"Contractor's entries for your approval"}</h3><p class="muted" style="margin:3px 0 0;font-size:13.5px">${pr?`${mine.length} not sent yet, ${L.length-mine.length} with the office.`:`${vis.length} entr${vis.length===1?"y":"ies"}${nW?` · <b style="color:var(--margin)">${nW} above work order quantity</b>`:""}. Nothing goes into the records until you approve it.`}</p></div>
+function rqPanel(){ const n=canApprove()&&hasEic(S.pid)?rqSent().filter(q=>rqKind(q)==="msheet").length:0; return (asker()?rqBox(true):"")+(canApprove()||isEic()?rqBox(false):"")+(n?`<div class="panel"><p style="margin:0">${n} measurement${n===1?" is":"s are"} with the Engineer-in-Charge for final approval.</p></div>`:""); }
+function rqBox(pr){ const L=pr?(S.reqs||[]).filter(q=>OPEN_REQ.includes(q.status)&&myReq(q)).sort((a,b)=>(RQ_ORD[rqKind(a)]??9)-(RQ_ORD[rqKind(b)]??9)):rqForMe(), mine=rqMine(); if(!L.length) return "";
+  const ad=!pr, vis=L.filter(q=>rqKind(q)!=="meas"), nW=L.filter(q=>rqText(q).w).length;
+  return `<div class="panel" id="${pr?"rqP":"rqA"}" style="display:flex;flex-direction:column;gap:10px;border-color:var(--carbon)"><div><h3>${pr?"Your entries waiting for approval":isEic()?"Measurements for your final approval":"Entries for your approval"}</h3><p class="muted" style="margin:3px 0 0;font-size:13.5px">${pr?`${mine.length} not sent yet, ${L.length-mine.length} with the office.`:`${vis.length} entr${vis.length===1?"y":"ies"}${nW?` · <b style="color:var(--margin)">${nW} above work order quantity</b>`:""}. ${isEic()?"Your approval is final; the measurement then goes into the record.":"Nothing goes into the records until you approve it."}`}</p></div>
   ${pr&&mine.length?`<button class="btn pri" type="button" data-rq="send">Send ${mine.filter(q=>rqKind(q)!=="meas").length||mine.length} for approval</button>`:""}
   ${ad?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" type="button" data-rq="all">Approve all</button></div>`:""}
   <div class="mlist">${vis.map(q=>{ const t=rqText(q), st={draft:["Not sent","info"],sent:["With office","warn"],returned:["Returned","bad"]}[q.status]; return `<div style="display:block;cursor:default"><div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><b style="font-weight:600">${q.op==="del"?"Delete: ":""}${esc(t.t)}</b>${pr?`<span class="pill ${st[1]}">${st[0]}</span>`:`<span class="pill info">${esc(RQ_N[rqKind(q)]||"Entry")}</span>`}</div>
-    <div class="muted" style="font-size:13.5px;margin-top:3px">${t.d}</div>${t.w?`<div style="color:var(--margin);font-size:13.5px;font-weight:600">${t.w}</div>`:""}${q.note?`<div style="font-size:13.5px">Office remark: ${esc(q.note)}</div>`:""}
+    <div class="muted" style="font-size:13.5px;margin-top:3px">${t.d}</div>${t.w?`<div style="color:var(--margin);font-size:13.5px;font-weight:600">${t.w}</div>`:""}${ad&&billOpenMeas(q,rqForMe())?`<div style="color:var(--margin);font-size:13.5px;font-weight:600">${billOpenMeas(q,rqForMe())} measurement(s) of this bill not approved yet</div>`:""}${q.note?`<div style="font-size:13.5px">Office remark: ${esc(q.note)}</div>`:""}
     ${t.x?`<details style="margin-top:4px;font-size:13.5px"><summary class="muted">Details</summary><div style="padding-top:4px">${t.x}</div></details>`:""}
     ${ad?`<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-rq="ok" data-id="${esc(q.id)}">Approve</button><input data-rn="${esc(q.id)}" placeholder="Reason, to return" aria-label="Reason for returning" style="flex:1 1 130px;min-width:0"><button class="btn sm" type="button" data-rq="ret" data-id="${esc(q.id)}">Return</button></div>`:""}
     ${pr&&q.status!=="sent"?`<div style="margin-top:6px"><button class="btn sm ghost" type="button" data-rq="undo" data-id="${esc(q.id)}">Remove this entry</button></div>`:""}</div>`; }).join("")}</div></div>`; }
 /* Admin: what is waiting in every work, not only in the open one */
 const unsubAll=new Map(); S.waitAll={};
-function watchAll(){ if(!S.db||!canApprove()) return; const ids=new Set(S.projects.map(p=>p.id)); for(const [id,u] of unsubAll) if(!ids.has(id)){ u.forEach(f=>{ try{ f(); }catch{} }); unsubAll.delete(id); delete S.waitAll[id]; }
-  for(const id of ids) if(!unsubAll.has(id)){ const w=S.waitAll[id]={r:0,s:[]}; unsubAll.set(id,[S.db.raw.collection(`site/${id}/reqs`).where("status","==","sent").onSnapshot(q=>{ w.r=q.docs.filter(d=>rqKind(d.data())!=="meas").length; render(); },()=>{}),S.db.raw.collection(`site/${id}/subs`).where("status","==","submitted").onSnapshot(q=>{ w.s=q.docs.map(d=>d.id); render(); },()=>{})]); } }
-const waitOf=id=>{ const w=S.waitAll[id]; return w?w.r+w.s.filter(x=>!(S.decisions||{})[`${id}__${x}`]).length:0; };
+function watchAll(){ if(!S.db||!(canApprove()||isEic())) return; const ids=new Set(S.projects.map(p=>p.id)); for(const [id,u] of unsubAll) if(!ids.has(id)){ u.forEach(f=>{ try{ f(); }catch{} }); unsubAll.delete(id); delete S.waitAll[id]; }
+  for(const id of ids) if(!unsubAll.has(id)){ const w=S.waitAll[id]={q:[],s:[]}; unsubAll.set(id,[S.db.raw.collection(`site/${id}/reqs`).where("status","==","sent").onSnapshot(q=>{ w.q=q.docs.map(d=>d.data()).filter(d=>rqKind(d)!=="meas"); render(); },()=>{}),S.db.raw.collection(`site/${id}/subs`).where("status","==","submitted").onSnapshot(q=>{ w.s=q.docs.map(d=>d.id); render(); },()=>{})]); } }
+const waitOf=id=>{ const w=S.waitAll[id]; return w?w.q.filter(q=>mayApprove(q,id)).length+(isEic()?0:1)*w.s.filter(x=>!(S.decisions||{})[`${id}__${x}`]).length:0; };
 /* backup of all works every 15 days: the Admin's home shows a card when it is due */
 const BK_DAYS=15, bkAge=()=>S.lastBk===undefined?null:S.lastBk?daysBetween(String(S.lastBk).slice(0,10),todayISO()):Infinity;
 function bkCard(){ if(!canApprove()||!S.downloads) return ""; const a=bkAge(); if(a==null||a<BK_DAYS) return ""; return `<div class="mlist"><button type="button" data-bknow="1"><span class="t" style="white-space:normal">Take backup of all works<small>${a===Infinity?"No backup taken yet":`Last backup ${a} days ago`} · हर 15 दिन में बैकअप लें</small></span>${mi("go")}</button></div>`; }
@@ -559,16 +574,17 @@ const rqWith=ids=>{ const S0=rqSent(), L=S0.filter(q=>ids.includes(q.id)); for(c
 document.addEventListener("click",async ev=>{ const b=ev.target.closest("[data-rq]"); if(!b||b.disabled) return; const a=b.dataset.rq, id=b.dataset.id, raw=S.db&&S.db.raw; if(!raw) return; ev.stopPropagation(); b.disabled=true;
   const upd=(q,x)=>raw.doc(`site/${S.pid}/reqs/${q.id}`).set({...(({id,...z})=>z)(q),...x});
   try{
-    if(a==="send"){ let L=rqMine(); const held=[]; for(const q of L.filter(q=>rqKind(q)==="bills"&&q.op!=="del")){ const h=docHold(proj(),{...q.data,id:q.path.split("/").pop()}); if(h.length) held.push({q,h}); }
+    if(a==="send"){ let L=rqMine(); const held=[]; for(const q of propose()?L.filter(q=>rqKind(q)==="bills"&&q.op!=="del"):[]){ const h=docHold(proj(),{...q.data,id:q.path.split("/").pop()}); if(h.length) held.push({q,h}); }
       if(held.length){ L=L.filter(q=>!held.some(x=>q.path===x.q.path||q.path.startsWith(x.q.path+"/"))); if(L.length) for(const q of L) await upd(q,{status:"sent",sentAt:new Date().toISOString()});
         const x=held[0]; S.dv={stage:x.h[0].k[0]==="a"?"A":x.h[0].k[0]==="c"?"C":"B",bill:x.q.path.split("/").pop(),ask:"",pend:true};
         dlg.innerHTML=`<div class="dh"><h3>Bill not sent yet</h3><button class="btn ghost sm" type="button" data-act="close" aria-label="Close">✕</button></div><div class="db" style="display:block"><p style="margin:0 0 8px">${x.h.length} starred document${x.h.length===1?"":"s"} for ${esc(x.q.data.billNo||"this bill")} ${x.h.length===1?"is":"are"} not uploaded and ${x.h.length===1?"has":"have"} no date. Upload each one, or press Need time and give a date.</p><p lang="hi" class="muted" style="margin:0 0 8px">कागज अपलोड करें या देने की तारीख लिखें।</p><ul style="margin:0 0 0 18px;padding:0">${x.h.slice(0,6).map(r=>`<li>${esc(r.n)}</li>`).join("")}${x.h.length>6?`<li>and ${x.h.length-6} more</li>`:""}</ul>${L.length?`<p class="muted" style="margin:10px 0 0">The other ${L.length} entr${L.length===1?"y was":"ies were"} sent.</p>`:""}</div><div class="df"><div class="r"><button class="btn pri" type="button" data-act="docs">Open documents</button></div></div>`;
         dlg.querySelector("[data-act=close]").onclick=()=>dlg.close(); dlg.querySelector("[data-act=docs]").onclick=()=>{ dlg.close(); location.hash="docs"; render(); }; dlg.showModal(); return; }
       for(const q of L) await upd(q,{status:"sent",sentAt:new Date().toISOString()}); toast("Sent for approval"); }
     if(a==="undo"){ const q=(S.reqs||[]).find(x=>x.id===id); if(q) for(const x of (S.reqs||[]).filter(x=>x.id===id||x.path.startsWith(q.path+"/"))) if(x.status!=="approved") await raw.doc(`site/${S.pid}/reqs/${x.id}`).delete(); toast("Removed"); }
-    if(!canApprove()) return;
-    if(a==="ok"||a==="all"){ const R=await rqApply(a==="all"?rqSent():rqWith([id])); toast(`${R.n} entr${R.n===1?"y":"ies"} approved${R.clash?` · ${R.clash} value(s) had also been changed by the office — please check them`:""}`); }
-    if(a==="ret"){ const note=(document.querySelector(`[data-rn="${CSS.escape(id)}"]`)?.value||"").trim(); if(!note){ toast("Write the reason first."); return; } for(const q of rqWith([id])) await upd(q,{status:"returned",note,decidedBy:S.me||"",decidedAt:new Date().toISOString()}); toast("Returned to the contractor"); }
+    if(!(canApprove()||isEic())) return;
+    if(a==="ok"||a==="all"){ let L=a==="all"?rqForMe():rqWith([id]).filter(q=>mayApprove(q)); const wait=L.filter(q=>billOpenMeas(q,L)); if(wait.length){ L=L.filter(q=>!wait.some(x=>q===x||q.path.startsWith(x.path+"/"))); toast(`Bill not passed: its measurements are not approved yet${hasEic(S.pid)?" by the Engineer-in-Charge":""}.`); if(!L.length) return; }
+      const R=await rqApply(L); if(wait.length) return; toast(`${R.n} entr${R.n===1?"y":"ies"} approved${R.clash?` · ${R.clash} value(s) had also been changed by the office — please check them`:""}`); }
+    if(a==="ret"){ const note=(document.querySelector(`[data-rn="${CSS.escape(id)}"]`)?.value||"").trim(); if(!note){ toast("Write the reason first."); return; } for(const q of rqWith([id]).filter(q=>mayApprove(q))) await upd(q,{status:"returned",note,decidedBy:S.me||"",decidedAt:new Date().toISOString()}); toast("Returned for correction"); }
   }catch(e){ toast(saveErr(e)); } finally{ b.disabled=false; } });
 function vSubs(v){
   const r=role(), L=(S.subs||[]).slice().sort((a,b)=>String(b.submittedAt||b.createdAt||"").localeCompare(String(a.submittedAt||a.createdAt||""))), F=S.subF||"all";
@@ -810,7 +826,7 @@ function invHome(){ const W=workPL(), T=workTime(), pc=x=>Math.round(Math.min(1,
   return `<div class="hcard"><h2>${esc(cleanName(proj().name))}</h2><div class="s">${esc(proj().location||"")}</div><div class="bar"><i style="width:${pc(W.prog)}%"></i></div><div class="r"><span>Work done <b>${pc(W.prog)}%</b></span><span>Time used <b>${pc(T.timePct)}%</b></span></div></div>
   <div class="mh">Money</div><div class="mlist">${row("Put in by investors",inr0(W.cinT))}${row("Received from client",inr0(W.received))}${row("Payment pending",inr0(W.toReceive),W.toReceive>1?"var(--warn)":"")}${row("Spent so far",inr0(W.spent??W.cost))}${row("Cash in hand",inr0(W.cash),W.cash<0?"var(--margin)":"")}${row("Profit on work done",inr0(W.profitDone),W.profitDone<0?"var(--margin)":"var(--ok)")}</div>
   <div class="mh">Where it is held up</div><div class="mlist">${ST.map(([a,b])=>`<div style="cursor:default"><span class="t" style="white-space:normal">${esc(a)}<small>${esc(b)}</small></span></div>`).join("")||`<div class="muted" style="cursor:default">Nothing is held up now.</div>`}</div>`; }
-function renderSend(){ const el=$("#sendbar"); if(!el) return; const n=S.pid&&propose()?rqMine().filter(q=>rqKind(q)!=="meas").length:0; el.hidden=!n; document.body.classList.toggle("hassend",!!n); if(n) el.innerHTML=`<span>${n} entr${n===1?"y":"ies"} not sent<br><span class="faint" lang="hi" style="font-size:13px">मंजूरी के लिए भेजें</span></span><button class="btn pri" type="button" data-rq="send">Send for approval</button>`; }
+function renderSend(){ const el=$("#sendbar"); if(!el) return; const n=S.pid&&asker()?rqMine().filter(q=>rqKind(q)!=="meas").length:0; el.hidden=!n; document.body.classList.toggle("hassend",!!n); if(n) el.innerHTML=`<span>${n} entr${n===1?"y":"ies"} not sent<br><span class="faint" lang="hi" style="font-size:13px">मंजूरी के लिए भेजें</span></span><button class="btn pri" type="button" data-rq="send">Send for approval</button>`; }
 /* ---------- site update of all works: daily, or the last 7 days; to read and to send on WhatsApp ---------- */
 S.upd={mode:"",txt:"",rows:null,busy:false}; const updBoq={};
 const updWorks=()=>S.projects.filter(x=>{ const z=(x.ct||{}).actualCompletion; return !z||z>=addDays(todayISO(),-6); });
@@ -904,7 +920,7 @@ function docCard(){ const p=proj(); if(!p||!tabPerm("docs")||role()==="acc") ret
   return `<div class="mh">Documents due · <span lang="hi">कागज देने हैं</span></div><div class="mlist">${L.slice(0,3).map(r=>`<button type="button" data-dgo="${esc(r.id)}"><span class="t" style="white-space:normal">${esc(r.n)}<small${r.late||r.ret?' style="color:var(--margin)"':""}>${esc(docWhen(r))}</small></span>${mi("go")}</button>`).join("")}${L.length>3?`<a href="#docs"><span class="t">All ${L.length} documents due</span>${mi("go")}</a>`:""}</div>`; }
 function docGo(id){ const [k,b]=id.split("_"), x=DOCL.find(y=>y[0]===k); S.dv={...S.dv,stage:x?x[1]:"A",bill:b||S.dv.bill,ask:"",pend:false}; location.hash="docs"; setTimeout(()=>document.getElementById("di_"+id)?.scrollIntoView({block:"center"}),350); }
 /* every login: the works it can open, with what is open in each */
-function workList(){ if(role()==="admin"||S.projects.length<2) return ""; return `<div class="mh">Your works (${S.projects.length}) · <span lang="hi">आपके काम</span></div><div class="mlist">${S.projects.map(x=>{ const n=tabPerm("docs")&&role()!=="acc"?docDues(x).length:0, cur=x.id===S.pid; return `<button type="button" data-mp="${esc(x.id)}"${cur?' aria-current="true"':""}><span class="t" style="white-space:normal${cur?";font-weight:600;color:var(--carbon)":""}">${esc(cleanName(x.name))}<small>${[x.location,cur?"Open now":"",n?`${n} document${n===1?"":"s"} due`:""].filter(Boolean).map(esc).join(" · ")}</small></span>${mi("go")}</button>`; }).join("")}</div>`; }
+function workList(){ if(role()==="admin"||S.projects.length<2) return ""; return `<div class="mh">Your works (${S.projects.length}) · <span lang="hi">आपके काम</span></div><div class="mlist">${S.projects.map(x=>{ const n=tabPerm("docs")&&role()!=="acc"?docDues(x).length:0, cur=x.id===S.pid; return `<button type="button" data-mp="${esc(x.id)}"${cur?' aria-current="true"':""}><span class="t" style="white-space:normal${cur?";font-weight:600;color:var(--carbon)":""}">${esc(cleanName(x.name))}<small>${[x.location,cur?"Open now":"",n?`${n} document${n===1?"":"s"} due`:"",isEic()&&waitOf(x.id)?`${waitOf(x.id)} to approve`:""].filter(Boolean).map(esc).join(" · ")}</small></span>${mi("go")}</button>`; }).join("")}</div>`; }
 const unsubDocs=new Map();
 function watchDocs(){ if(!S.db||!tabPerm("docs")) return; const ids=new Set(S.projects.map(p=>p.id)); for(const [id,u] of unsubDocs) if(!ids.has(id)){ try{ u(); }catch{} unsubDocs.delete(id); delete S.docs[id]; }
   for(const id of ids) if(!unsubDocs.has(id)) unsubDocs.set(id,S.db.collection(`site/${id}/docs`).onSnapshot(s=>{ S.docs[id]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()])); render(); },()=>{})); }
