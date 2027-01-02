@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "4.1.0";
+  const VERSION = "4.2.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -160,7 +160,7 @@
       collection: (p) => wrapCol(ref.collection(p)) };
   }
   function wrapCol(ref) {
-    const q = (r) => ({ get: async () => wrapQuery(await r.get()), onSnapshot: (fn, err) => r.onSnapshot({ includeMetadataChanges: false }, (s) => fn(wrapQuery(s)), err || (() => {})),
+    const q = (r) => ({ get: async () => wrapQuery(await r.get()), onSnapshot: (fn, err) => r.onSnapshot({ includeMetadataChanges: ref.path === "projects" }, (s) => fn(wrapQuery(s)), err || (() => {})),
       where: (...a) => q(r.where(...a)), orderBy: (...a) => q(r.orderBy(...a)), limit: (n) => q(r.limit(n)) });
     return { id: ref.id, path: ref.path, doc: (id) => wrapDoc(id ? ref.doc(id) : ref.doc()), ...q(ref) };
   }
@@ -171,7 +171,7 @@
     const join = (parts) => { const docs = parts.flatMap((x) => (byPid ? x.docs.map(wrapDocSnap) : [wrapDocSnap(x)].filter((d) => d.exists))); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: parts.some((x) => x.metadata && x.metadata.fromCache) }, docChanges: () => [], forEach: (f) => docs.forEach(f) }; };
     return { get: async () => join((await Promise.all(src.map((r) => r.get().catch(() => null)))).filter(Boolean)),
       onSnapshot: (f) => { const last = ids.map(() => undefined); const fire = () => { if (last.every((x) => x !== undefined)) f(join(last.filter(Boolean))); };
-        const un = src.map((r, k) => r.onSnapshot((x) => { last[k] = x; fire(); }, () => { last[k] = null; fire(); })); if (!ids.length) setTimeout(fire, 0); return () => un.forEach((u) => u()); } }; }
+        const un = src.map((r, k) => r.onSnapshot({ includeMetadataChanges: true }, (x) => { last[k] = x; fire(); }, () => { last[k] = null; fire(); })); if (!ids.length) setTimeout(fire, 0); return () => un.forEach((u) => u()); } }; }
   const wrapDb = (fs) => ({ collection: (p) => { const c = wrapCol(fs.collection(p)), q = scoped(fs, p); return q ? { ...c, ...q } : c; }, doc: (p) => wrapDoc(fs.doc(p)) });
 
   /* ---------- photos & files kept in Firestore (chunked), addressed as fsmedia:<id> ---------- */
