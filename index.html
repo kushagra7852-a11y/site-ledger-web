@@ -500,6 +500,14 @@ const OPEN_REQ=["draft","chk","sent","returned"], CT_OFFICE=()=>new Set(), WORK_
 const jeq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null), isObj=x=>x&&typeof x==="object"&&!Array.isArray(x);
 const rqId=p=>p.split("/").slice(2).join("~")||"work";
 let layerFire=()=>{};
+/* the contractor's own money details (investors, cash log, head budgets, tax) stay out of the work record that the department can read:
+   they are kept in site/<work>/budget/fin and joined to the work only for those who may see money */
+const FIN=["investors","invlog","invSplit","taxPct","gstDeposited","fundAlertPct","fundLevel","budgets"], finOf={};
+const finJoin=p=>{ const f=finOf[p.id]; return f?{...p,...f}:p; };
+function finGot(pid,d){ finOf[pid]=d||null; for(const L of [S.allProjects,S.projects]) (L||[]).forEach(p=>{ if(p.id===pid&&d) Object.assign(p,d); }); }
+async function finSplit(raw,path,x){ const pid=path.split("/")[1], F={}, R={}; for(const [k,v] of Object.entries(x)) (FIN.includes(k)?F:R)[k]=v;
+  if(!Object.keys(F).length||!["admin","con"].includes(realRole())) return x;
+  const now=JSON.parse(JSON.stringify({...(finOf[pid]||{}),...F})); if(!jeq(now,finOf[pid])&&!(!finOf[pid]&&Object.values(now).every(v=>v==null||v===0||v===""||(isObj(v)&&!Object.keys(v).length)))){ await raw.doc(`site/${pid}/budget/fin`).set(now); finGot(pid,now); } return R; }
 function layerDb(raw){
   const L=new Set(), pidOf=p=>{ const m=/^projects\/([^/]+)/.exec(p); return m&&asksFor(p)?m[1]:null; };
   const open=pid=>pid===S.pid?(S.reqs||[]).filter(q=>OPEN_REQ.includes(q.status)&&myReq(q)):[];
@@ -517,7 +525,7 @@ function layerDb(raw){
     if(op==="del"&&!base){ await rf.delete(); return; }
     await rf.set({path:p,op,data:op==="del"?null:data,base,status:"draft",by:S.me||"",byName:S.myName||"",role:role(),at:new Date().toISOString(),note:old?.note||""}); };
   const doc=(p,id0)=>{ const d=raw.doc(p); return {id:p.split("/").pop(),path:p,get:async()=>mixDoc(p,await d.get()),
-    set:async x=>pidOf(p)&&!(await direct(p,x,true))?ask(p,"set",JSON.parse(JSON.stringify(x))):d.set(x), update:async x=>{ if(!pidOf(p)||await direct(p,x,false)) return d.update(x); const c=mixDoc(p,await d.get()); return ask(p,"set",JSON.parse(JSON.stringify({...(c.exists?c.data():{}),...x}))); },
+    set:async x=>{ if(/^projects\/[^/]+$/.test(p)) x=await finSplit(raw,p,x); return pidOf(p)&&!(await direct(p,x,true))?ask(p,"set",JSON.parse(JSON.stringify(x))):d.set(x); }, update:async x=>{ if(/^projects\/[^/]+$/.test(p)){ x=await finSplit(raw,p,x); if(!Object.keys(x).length) return; } if(!pidOf(p)||await direct(p,x,false)) return d.update(x); const c=mixDoc(p,await d.get()); return ask(p,"set",JSON.parse(JSON.stringify({...(c.exists?c.data():{}),...x}))); },
     delete:()=>pidOf(p)?ask(p,"del",null):d.delete(), onSnapshot:(f,e)=>/^projects\//.test(p)?listen(d,s=>f(mixDoc(p,s)),e):d.onSnapshot(f,e), collection:c=>col(`${p}/${c}`)}; };
   const listen=(ref,f,e)=>{ const h={run:()=>{ if(h.s) f(h.s); }}; L.add(h); const un=ref.onSnapshot(s=>{ h.s=s; f(s); },e); return ()=>{ L.delete(h); un&&un(); }; };
   const col=c=>{ const r0=raw.collection(c), mine=/^projects(\/|$)/.test(c); if(!mine) return r0;
@@ -545,7 +553,7 @@ function rqText(q){ const k=rqKind(q), d=q.data||q.base||{}, B=Object.fromEntrie
 function rqGross(d){ try{ return billCalc(d).total; }catch{ return num(d.gross); } }
 const rqSent=()=>(S.reqs||[]).filter(q=>q.status==="sent").sort((a,b)=>(RQ_ORD[rqKind(a)]??9)-(RQ_ORD[rqKind(b)]??9)||String(a.at).localeCompare(String(b.at)));
 const rqMine=()=>{ if(!asker()) return []; const r=role(); return (S.reqs||[]).filter(q=>(q.status==="draft"&&q.role===r||q.status==="returned"&&(q.retTo||q.role)===r)&&myReq(q)); };
-const needEng=q=>propose()&&role()!=="eng"&&["msheet","tests"].includes(rqKind(q));
+const needEng=q=>propose()&&role()!=="eng"&&(["msheet","tests"].includes(rqKind(q))||(role()==="sup"&&rqKind(q)==="work"));
 const rqChk=()=>isChk()?(S.reqs||[]).filter(q=>q.status==="chk"):[];
 const dayChk=()=>isChk()?(S.progress||[]).filter(d=>d.entry&&["sup","con"].includes(d.entry.role)&&!d.chk):[];
 /* a bill is made only from measurements that are already approved */
@@ -723,7 +731,7 @@ const ROLE_TABS={
   se:{subs:"w",docs:"w",materials:"r",msheet:"w",progress:"w",site:"w",boq:"r",sitemanual:"w",rabill:"r",letters:"r",comm:"r",labour:"r",library:"r",refs:"r",compliance:"w",tests:"w",search:"r",guide:"r",assistant:"w"},
   sup:{subs:"w",docs:"w",site:"w",progress:"w",labour:"w",msheet:"w",tests:"w",sitemanual:"r",guide:"r"},
   eng:{subs:"w",docs:"w",site:"w",progress:"w",labour:"w",msheet:"w",tests:"w",boq:"r",sitemanual:"r",letters:"w",compliance:"r",guide:"r"},
-  con:{subs:"w",docs:"w",contract:"w",overview:"r",budget:"w",msheet:"w",report:"r",reports:"r",progress:"w",site:"w",boq:"w",sitemanual:"r",rabill:"w",letters:"w",comm:"w",materials:"r",cost:"r",expenses:"w",labour:"w",bills:"r",payees:"w",checks:"r",assistant:"w",library:"r",portfolio:"r",guide:"r",compliance:"r",tests:"w",search:"r"},
+  con:{subs:"w",docs:"w",contract:"w",overview:"r",budget:"w",msheet:"w",report:"w",reports:"r",progress:"w",site:"w",boq:"w",sitemanual:"r",rabill:"w",letters:"w",comm:"w",materials:"r",cost:"r",expenses:"w",labour:"w",bills:"r",payees:"w",checks:"r",assistant:"w",library:"r",portfolio:"r",guide:"r",compliance:"r",tests:"w",search:"r"},
   acc:{subs:"r",docs:"r",overview:"r",report:"r",reports:"r",expenses:"r",bills:"r",payees:"r",cost:"r",checks:"r",rabill:"r",msheet:"r",boq:"r",materials:"r",letters:"r",comm:"r",portfolio:"r",search:"r",guide:"r"},
   inv:{report:"r"}
 };
@@ -1011,7 +1019,7 @@ async function docXlsx(){ if(!S.downloads){ toast("Downloads aren't available in
    newworks/<id>           a work asked by a contractor; the owner approves it and the work is made
    site/<work>/setup/team  who does each job: {eic, eng, sup, acc, inv}: a name, or "" = the contractor himself (sup, acc)
    site/<work>/pays/<bill> payment received, written by the contractor after the department pays */
-const PAY_DAYS=15, deptOf=p=>String(p.client||"").trim()||"CWC", DEPTS=()=>[...new Set(["CWC","CPWD","Building Construction Department, Bihar","Road Construction Department, Bihar","Rural Works Department, Bihar","Bihar State Building Construction Corporation","FCI","Railways",...(S.allProjects||[]).map(deptOf)])];
+const PAY_DAYS=15, deptOf=p=>String(p.client||"").trim()||"Department", DEPTS=()=>[...new Set(["CWC","CPWD","Building Construction Department, Bihar","Road Construction Department, Bihar","Rural Works Department, Bihar","Bihar State Building Construction Corporation","FCI","Railways",...(S.allProjects||[]).map(deptOf)])];
 S.setup={}; S.pays={}; S.newworks=[];
 const isOwnerView=()=>realRole()==="admin"&&!S.viewAs, hasCodes=()=>!!(S.user&&(S.user.codes||S.user.phoneApp));
 const withPay=L=>L.map(b=>{ const x=(S.pays[S.pid]||{})[b.id]; return x?{...b,status:"Received",netReceived:num(x.net),receivedDate:x.date,utr:x.utr||b.utr||"",remarks:x.utr||b.remarks||""}:b; });
@@ -1031,7 +1039,7 @@ function openTeamForm(pid){ const p=S.projects.find(x=>x.id===pid), t=((S.setup[
     try{ await S.db.doc(`site/${pid}/setup/team`).set({...d,by:S.myName||"",at:new Date().toISOString()}); dlg.close(); toast("Saved. The owner makes the logins."); }catch(x){ toast(saveErr(x)); } });
   dlg.showModal(); }
 function openNewWork(){ dlg.innerHTML=`<form id="nwForm" novalidate><div class="dh"><h3>Add a work</h3><button class="btn ghost sm" type="button" data-act="close" aria-label="Close">✕</button></div><div class="db">
-  <label class="f s4" for="nw_client">Department <input id="nw_client" list="nwDept" placeholder="Choose or write the department" autocomplete="off" value="${esc(S.projects.length?deptOf(S.projects[S.projects.length-1]):"CWC")}"><datalist id="nwDept">${DEPTS().map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
+  <label class="f s4" for="nw_client">Department <input id="nw_client" list="nwDept" placeholder="Choose or write the department" autocomplete="off" value="${esc(S.projects.length?deptOf(S.projects[S.projects.length-1]):"")}"><datalist id="nwDept">${DEPTS().map(d=>`<option value="${esc(d)}">`).join("")}</datalist></label>
   ${field("nw_name","Name of work","","text","s4")}${field("nw_loc","Site / location","","text","s4")}${field("nw_wo","Work order no.","","text","s2")}${field("nw_wd","Work order date","","date","s2")}${field("nw_cv","Work order value ₹ with GST","","number","s4")}${field("nw_start","Start date","","date","s2")}${field("nw_due","Completion date","","date","s2")}
   <label class="f s2" for="nw_type">Type of contract<select id="nw_type"><option value="normal">Single work</option><option value="zmc">ZMC work order</option></select></label>${field("nw_firm","Your firm's name",S.myName||"","text","s2")}</div>
   <div class="df"><div class="r"><button class="btn" type="button" data-act="close">Cancel</button><button class="btn pri" type="submit">Send to owner</button></div></div></form>`;
@@ -1071,6 +1079,11 @@ function newWorkCard(){ if(realRole()!=="con"||!hasCodes()) return ""; return `<
 document.addEventListener("click",e=>{ const k=e.target.closest("[data-ak]"); if(k&&!k.disabled) return askAct(k); const h=e.target.closest("[data-hk]"); if(!h) return; const a=h.dataset.hk; if(a==="new") openNewWork(); if(a==="team") openTeamForm(S.pid); if(a==="pay") openPay(h.dataset.id); });
 const billStatus=b=>{ const q=(S.reqs||[]).find(z=>z.path.endsWith("/bills/"+b.id)&&OPEN_REQ.includes(z.status)); return b.status==="Received"?`Paid ${fmtD(b.receivedDate)}`:q?(q.status==="sent"?(hasAcc(S.pid)&&!q.acc?"With Accounts":"With owner"):"Being prepared"):b.status==="Draft"||!b.status?"Being prepared":"Submitted, payment pending"; };
 const cleanName=n=>String(n||"Untitled project").replace(/^TEST RUN — /,"");
+/* all paper work in one place: each line makes the file from the daily entries */
+function paperCard(){ if(!["admin","eic","con","eng","sup"].includes(role())||!S.pid||!S.downloads) return ""; const L=(S.progress||[]).map(d=>d.id).filter(d=>d<=todayISO()).sort(), d=L[L.length-1]; if(!d) return "";
+  const [a,z]=weekOf(d), full=role()!=="sup", R=[["day","Daily report","दैनिक रिपोर्ट",fmtD(d)],["wpr","Weekly report","साप्ताहिक रिपोर्ट",`${fmtD(a)} – ${fmtD(z)}`],["mpr","Monthly report","मासिक रिपोर्ट",monLabel(d.slice(0,7))],...(full?[["mus","Muster roll and labour statement","मस्टर रोल",monLabel(d.slice(0,7))],["eot","EOT letter with hindrances","समय बढ़ाने का पत्र","up to date"]]:[])];
+  return `<div class="mh">Papers in one tap · कागज एक टैप में</div><div class="mlist" id="paperC">${R.map(([k,n,h,w])=>`<button type="button" data-pap="${k}" data-pd="${d}"><span class="t">${n}<small>${h} · ${esc(w)}</small></span>${mi("go")}</button>`).join("")}${full&&role()!=="eng"?`<a href="#rabill"><span class="t">Bill with all its papers<small>बिल और सारे कागज</small></span>${mi("go")}</a>`:""}</div>`; }
+document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-pap]"); if(!b||b.disabled) return; const k=b.dataset.pap, h=b.innerHTML; toast("Preparing…"); (k==="eot"?eotPack("all",todayISO(),"docx",null):sitePrint(k,b.dataset.pd,null)); });
 function vHome(v){ const p=proj(), c=CT(), cv=num(p.contractValue), done=(S.bills||[]).reduce((m,b)=>m+num(b.gross),0), pc=cv?Math.min(100,Math.round(done/cv*100)):0, due=c.eotUpto||p.dueDate, left=due?daysBetween(todayISO(),due):null;
   const fin=!!c.actualCompletion&&c.actualCompletion<=todayISO(), n=S.pid?subPendingFor():0, oth=S.projects.filter(x=>x.id!==p.id).slice(-4).reverse();
   const money=!["se","sup","eng"].includes(role()), pg=money?0:(()=>{ try{ return Math.round(Math.min(1,Math.max(0,workPL().prog||0))*100); }catch{ return 0; } })();
@@ -1082,6 +1095,7 @@ function vHome(v){ const p=proj(), c=CT(), cv=num(p.contractValue), done=(S.bill
   ${workList()}
   ${teamCard()}
   <div class="tiles">${homeOf()[0].filter(k=>tabPerm(k)).map(k=>{ const [l,h]=tileN(k); return `<a href="#${k}">${mi(k)}<div><b>${l}</b><span lang="hi">${h}</span></div></a>`; }).join("")}</div>
+  ${paperCard()}
   ${payCard()}
   ${visCard()}
   ${docCard()}
@@ -1104,7 +1118,8 @@ try{ matchMedia("(max-width:640px)").addEventListener("change",()=>render()); }c
 let _lastHash=location.hash; window.addEventListener("hashchange",()=>{ if(location.hash!==_lastHash){ _lastHash=location.hash; if(isPhone()) scrollTo(0,0); } });
 /* many updates arriving together (opening, several works) are drawn once */
 let _lt=0; const typing=()=>{ const a=document.activeElement, v=document.getElementById("view"); return !!(a&&v&&v.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!/^(checkbox|radio|button|file)$/.test(a.type||"")); };
-function later(ms){ if(_lt) return; _lt=setTimeout(()=>{ _lt=0; if(typing()){ later(700); return; } render(); },ms||60); }   // never while someone is typing
+let _dirty=0; document.addEventListener("input",e=>{ const v=document.getElementById("view"), t=e.target; if(v&&v.contains(t)&&t.type!=="search"&&!t.closest("#budBox")) _dirty=Date.now(); },true); document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("button,a")) setTimeout(()=>{ _dirty=0; },400); },true); addEventListener("hashchange",()=>{ _dirty=0; });
+function later(ms){ if(_lt) return; _lt=setTimeout(()=>{ _lt=0; if(typing()||Date.now()-_dirty<90000){ later(700); return; } render(); },ms||60); }   // never while someone is typing
 function render(){
   renderBnav(); const hv=mobView();
   if(hv&&S.db&&S.loadedProjects&&((S.projects.length&&proj())||(hv==="menu"&&!S.projects.length))&&role()!=="none"){ const v=$("#view"); S.canWrite=!!S.canWriteBase&&role()!=="inv"; renderHeader(); v.onclick=null; v.onchange=null; v.oninput=null; if(hv==="menu"&&v.contains(document.activeElement)) return; (hv==="menu"?vMenu:vHome)(v); return; }
@@ -1840,7 +1855,7 @@ function xlGst(wb,per){ const R=gstRows(per), M=gstMonths(per); xlSheet(wb,"GST 
 function xlExp(wb,per){ const R=expRep(per), T=R.T, cols=h=>[[h,34,""],["Entries",10,"n","0"],["Without GST ₹",16,"n"],["GST ₹",14,"n"],["Total ₹",16,"n"],["Paid ₹",16,"n"],["To pay ₹",16,"n"]], f=z=>[z.n,r2(z.tx),r2(z.g),r=>({formula:`C${r}+D${r}`}),r=>({formula:`E${r}-G${r}`}),r2(z.u)], S1=[1,2,3,4,5,6], st=settle(), gm=groupMap(proj(),S.expenses);
   xlSheet(wb,"Expense by head","Expense report — by head",vaKv(per),cols("Head"),R.groups.flatMap(g=>[{bold:1,c:[g.k,...f(g)]},...g.heads.map(z=>["   "+z.k,...f(z)])]),{sum:S1,bold:1}); xlSheet(wb,"Expense by vendor","Expense report — by vendor",vaKv(per),cols("Vendor"),R.vendors.map(z=>[z.name,...f(z)]),{sum:S1}); xlSheet(wb,"Expense by month","Expense report — by month",vaKv(per),cols("Month"),R.months.map(z=>[monLabel(z.k),...f(z)]),{sum:S1});
   xlSheet(wb,"All entries","Expense entries",vaKv(per),[["Date",12,"d"],["Group",20,""],["Head",20,""],["Description",38,""],["Vendor",28,""],["Invoice no.",15,""],["Mode",14,""],["UTR / ref.",20,""],["Without GST ₹",15,"n"],["GST ₹",13,"n"],["Total ₹",15,"n"],["To pay ₹",14,"n"]],R.E.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>[e.date,gm[e.category]||"Other",e.category||"",e.desc||"",e.payee||"",e.invNo||"",e.mode||"",String(e.txnId||""),r2(num(e.amount)-num(e.gst)),num(e.gst)||"",r=>({formula:`I${r}+J${r}`}),isCr(e)?num(st.out[e.id])||"":""]),{sum:[8,9,10,11]}); }
-async function saveX(fn,name){ const X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true}; fn(wb); await S.downloads.save({filename:name+".xlsx",data:new Blob([await wb.xlsx.writeBuffer()])}); }
+async function saveX(fn,name){ const X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true}; fn(wb); uniBook(wb); await S.downloads.save({filename:name+".xlsx",data:new Blob([await wb.xlsx.writeBuffer()])}); }
 async function vaSave(w,kind,btn){ if(!S.downloads){ toast("Downloads aren't available in this view."); return; } const A=vaState(), per=vaPer(), x=vendorBook().find(b=>b.key===A.key), old=btn?.textContent, cl=s=>String(s).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu," ").replace(/\s+/g," ").trim().slice(0,40), nm=`${cl((proj()||{}).name||"Work")} - ${({ledger:"Ledger "+cl(x?.name||""),voucher:"Payment voucher "+(A.after?.vno||""),payables:"Vendor balances",gst:"GST input register",exp:"Expense report"})[w]}`;
   if(btn){ btn.disabled=true; btn.textContent="Preparing…"; }
   try{ if(kind==="xlsx") await saveX(wb=>{ if(w==="ledger") xlLedger(wb,x,per); if(w==="payables") xlPayables(wb).slice(0,150).forEach(b=>xlLedger(wb,b,{label:"Whole work (up to date)"})); if(w==="gst") xlGst(wb,per); if(w==="exp") xlExp(wb,per); },nm);
@@ -2298,6 +2313,21 @@ ${text.slice(0,60000)}`;
   });
   dlg.showModal();
 }
+/* ---------- any department: the wording of CWC forms changes to the department of the work ---------- */
+const isCwc=()=>{ const c=String((proj()||{}).client||"").trim(); return !c||/\bCWC\b|central warehousing/i.test(c); };
+function uni(t){ if(t==null||isCwc()) return t; let x=String(t); if(!/CWC|Central Warehousing|CENTRAL WAREHOUSING|GCC|WHM|Warehouse Manager|App(endix|\.) T-|ENGG\/06/.test(x)) return t; const d=String(proj().client).trim(), sh=d.length<=14?d:"Department";
+  return x.replace(/Central Warehousing Corporation(\s*\(a Government of India[^)]*\))?/g,d).replace(/CENTRAL WAREHOUSING CORPORATION/g,d.toUpperCase())
+    .replace(/\(?SOP No\.? ?CWC\/[^\s,;)]+(?: ?(?:dt\.?|dated) ?[\d.]+)?\)?/g,"test check order of the department").replace(/CWC\/CO\/[^\s,;)]+/g,"department order")
+    .replace(/\(?\s*(?:CWC )?(?:Model )?(?:ZMC )?GCC cl(?:ause|\.)? ?\d[\d.]*(?:\([a-z\d]+\))*(?:\s*[\/,&]\s*(?:cl\. ?)?\d[\d.]*(?:\([a-z\d]+\))*)*/g,m=>(m.includes("(")&&m.trim().startsWith("(")?" (":m.startsWith(" ")?" ":"")+"contract conditions").replace(/(?:CWC )?Model GCC(?: for Engineering Works)?(?: Dec-2025)?/g,"General Conditions of Contract")
+    .replace(/,? ?\(?App(?:endix|\.) T-[XVI]+\)?/g,"").replace(/ ?\(F: ENGG\/06\)/g,"").replace(/CWC Field Quality Plan|CWC field quality plan|CWC FQP/g,"Field Quality Plan").replace(/CWC (bill submission |bill processing )?format/g,(m,a)=>(a||"standard ")+"format").replace(/CWC drafts/g,"Department drafts")
+    .replace(/Warehouse Manager/g,"Local in-charge").replace(/\bWHM\b/g,"local in-charge").replace(/Regional Manager, ?CWC/g,"Head of Office, "+sh).replace(/\bCWC\b/g,sh); }
+const uniDeep=o=>typeof o==="string"?uni(o):Array.isArray(o)?o.map(uniDeep):o&&typeof o==="object"&&Object.getPrototypeOf(o)===Object.prototype?Object.fromEntries(Object.entries(o).map(([k,v])=>[k,k==="src"||k==="url"?v:uniDeep(v)])):o;
+const uniDoc=d=>isCwc()?d:uniDeep(d), uniBook=wb=>{ if(!isCwc()) wb.eachSheet(ws=>ws.eachRow(r=>r.eachCell(c=>{ const v=c.value; if(typeof v==="string") c.value=uni(v); else if(v&&v.formula) c.value={...v,formula:v.formula.replace(/"([^"]*)"/g,(m,t)=>'"'+uni(t)+'"'),...(typeof v.result==="string"?{result:uni(v.result)}:{})}; }))); return wb; };
+const uniHTML=h=>isCwc()?h:String(h).replace(/>([^<]+)</g,(m,t)=>">"+uni(t)+"<");
+function uniDom(n){ if(isCwc()||!n) return; if(n.nodeType===3){ const t=uni(n.nodeValue); if(t!==n.nodeValue) n.nodeValue=t; return; } if(n.nodeType!==1||/^(SCRIPT|STYLE)$/.test(n.tagName)) return;
+  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT); let x; const L=[]; while(x=w.nextNode()) if(!/^(SCRIPT|STYLE|TEXTAREA)$/.test(x.parentNode.tagName)&&!x.parentNode.closest("#projSel,#nwForm,#projForm,datalist")) L.push(x); L.forEach(uniDom);
+  n.querySelectorAll&&n.querySelectorAll("input,textarea").forEach(e=>{ if(e.closest("#nwForm,#projForm")) return; if(e.placeholder) e.placeholder=uni(e.placeholder); if((e.tagName==="TEXTAREA"||e.type==="text")&&e.value&&e.value===e.defaultValue) e.value=uni(e.value); }); }
+new MutationObserver(M=>{ if(!isCwc()) M.forEach(m=>m.addedNodes.forEach(uniDom)); }).observe(document.body,{childList:true,subtree:true});
 /* ---------- SAP work order PDF (CWC "Work Order" with Annexure of DSR items) → BOQ + contract details ---------- */
 let pdfjsP=null;
 const loadPDFJS=()=> pdfjsP || (pdfjsP=new Promise((res,rej)=>{ if(window.pdfjsLib) return res(window.pdfjsLib);
@@ -3382,7 +3412,7 @@ function addDays(iso,n){ const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate(
 
 /* ---------- renderers ---------- */
 function cellTxt(c){ return c==null?"":String(c); }
-function docHTML(d){
+function docHTML(d){ d=uniDoc(d);
   const c=CT(); let h=`<section class="pg${d.letterhead&&c.lhImg&&!d.landscape?" lhp":""}${d.landscape?" land":""}${d.small?" sm":""}">`;
   if(d.letterhead&&c.lhImg) h+=`<div class="lh" style="padding-bottom:4px"><img src="${esc(S.lhData&&S.lhData.k===c.lhImg?S.lhData.url:c.lhImg)}" alt="Letterhead of ${esc(c.cName||"contractor")}" style="display:block;width:100%;max-height:42mm;object-fit:contain;margin:0 auto"></div>`;
   else if(d.letterhead) h+=`<div class="lh"><div class="lhn">${esc(c.cName||"(Contractor name — fill Contract details)")}</div><div>${esc(c.cAddr||"")}</div><div>${esc([c.cGstin&&"GSTIN: "+c.cGstin,c.cPan&&"PAN: "+c.cPan,c.cPhone&&"Ph: "+c.cPhone,c.cEmail].filter(Boolean).join(" · "))}</div></div>`;
@@ -3411,7 +3441,7 @@ const DOC_CSS=`.pg{background:#fff;color:#111;font:12px/1.45 "Times New Roman",T
 .pg table.kv td{padding:1px 4px;vertical-align:top}.pg table.kv td:first-child{width:38%;font-weight:bold}.pg .sg{display:flex;justify-content:space-between;gap:30px;margin-top:34px}.pg .sg div{white-space:normal}.pg .sg div:last-child{text-align:right}`;
 function packHTML(list,o={}){ const p=proj()||{}; return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(p.name||"Bill")} — documents</title><style>body{margin:0;background:#888}${DOC_CSS}
 @page{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}.pg{page-break-after:always;margin:0 auto}.pg.land{page:land}tfoot{display:table-row-group}@media print{body{background:#fff}@page{margin:13mm 14mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px serif}}@page land{margin:12mm 13mm 13mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px serif}}.pg,.pg.land{padding:0;width:auto;min-height:0}.pg.lhp{min-height:266mm}.pg .sg,.pg tr{break-inside:avoid}}@media screen{.pg{margin:10px auto;box-shadow:0 1px 6px rgba(0,0,0,.4)}}</style></head><body>${list.map(docHTML).join("")}${o.print?'<script>addEventListener("load",()=>setTimeout(()=>print(),500))<\/script>':""}</body></html>`; }
-async function packDocx(list){
+async function packDocx(list){ list=list.map(uniDoc);
   const D=await loadDocx(); const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,PageOrientation,BorderStyle,ImageRun,Footer}=D;
   const IM=new Map(); for(const d of list) for(const b of d.blocks) if(b.figs) for(const f of b.figs) if(!IM.has(f.src)) IM.set(f.src,await imgData(f.src));
   const c=CT(); const LH=c.lhImg?await imgData(c.lhImg):null, LF=c.lhImg&&c.lhFoot?await imgData(c.lhFoot):null; const sz=d=>d.small?16:21;
@@ -3447,7 +3477,7 @@ async function packDocx(list){
 }
 let docxP=null;
 const loadDocx=()=> docxP||(docxP=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="lib/docx.umd.js"; s.onload=()=>res(window.docx); s.onerror=()=>{docxP=null;rej(new Error("load"));}; document.head.appendChild(s); }));
-async function packXlsx(list){
+async function packXlsx(list){ list=list.map(uniDoc);
   const X=await loadXLSX(), wb=X.utils.book_new(), used=new Set();
   list.forEach(d=>{ const tables=d.blocks.filter(b=>b.table); if(!tables.length) return; const aoa=[[d.title.toUpperCase()]];
     d.blocks.forEach(b=>{ if(b.kv) b.kv.forEach(([k,v])=>aoa.push([k,v])); if(b.h!=null&&aoa.length>1) aoa.push([b.h]); if(b.table){ aoa.push([]); b.table.head.forEach(r=>aoa.push(r.map(cellTxt))); b.table.rows.forEach(r=>aoa.push(r.map(x=>{ const s=cellTxt(x); const n=Number(s.replace(/,/g,"")); return s!==""&&!isNaN(n)&&/^[\d,.\-]+$/.test(s)&&!/^0\d|^\d{11,}$/.test(s)?n:s; }))); (b.table.foot||[]).forEach(r=>aoa.push(r.map(x=>{ const s=cellTxt(x); const n=Number(s.replace(/,/g,"")); return s!==""&&!isNaN(n)&&/^[\d,.\-]+$/.test(s)&&!/^0\d|^\d{11,}$/.test(s)?n:s; }))); } });
@@ -3525,7 +3555,8 @@ function amcPanel(ed,yl){ if(!isZct(CT())) return ""; const A=amcCalc(), a=S.amc
   <div class="tbl-wrap"><table class="led"><thead><tr><th>Round</th><th>Centre</th><th>Work</th><th class="n">Value incl. GST ₹</th><th class="n">Start month</th><th class="n">Months</th><th class="n">Fund needed ₹</th><th>Needed in</th><th class="n">LD / month</th><th></th></tr></thead><tbody>${A.rows.map((w,i)=>`<tr style="cursor:default"><td><input id="wr_${i}" data-wo="${i}" data-wk="r" aria-label="Round" value="${esc(w.r??"")}" placeholder="${A.rnd[i]??""}" style="background:#FFF9DB;color:#1c2b4a;width:52px;text-align:center" ${ed?"":"disabled"}></td><td><input id="wc_${i}" data-wo="${i}" data-wk="c" aria-label="Centre" value="${esc(w.c||"")}" ${tx}></td><td><input id="wn_${i}" data-wo="${i}" data-wk="n" aria-label="Work" value="${esc(w.n||"")}" ${tx}></td>${[["v","Value"],["s","Start month"],["d","Months"]].map(([k,l])=>`<td><input id="w${k}_${i}" data-wo="${i}" data-wk="${k}" aria-label="${l}" value="${esc(w[k]??"")}" ${yl}></td>`).join("")}<td class="n" id="wf_${i}">${inr0(w.fund)}</td><td class="nowrap" id="ww_${i}">${esc(w.when)}</td><td class="n" id="wl_${i}">${w.ld?w.ld+"%":""}</td><td>${ed?`<button class="btn sm ghost" type="button" data-bx="wodel" data-i="${i}" aria-label="Remove work order ${i+1}">✕</button>`:""}</td></tr>`).join("")||`<tr style="cursor:default"><td colspan="10" class="muted">No work order planned yet.</td></tr>`}</tbody></table></div>
   <div class="vhead" style="margin-top:8px"><span class="muted" style="font-size:13px" id="amcPl">${amcPl(A)}</span><div class="acts">${ed&&(proj()||{}).contractId?`<button class="btn" type="button" data-bx="woplaced">Add placed work orders</button>`:""}${ed?`<button class="btn" type="button" data-bx="woadd">+ Work order</button>`:""}</div></div><div id="amcRoll">${amcRoll(A)}</div></div>`; }
 const amcPl=A=>A.V?`Planned ${inr0(A.planned)}, ${(A.planned/A.V*100).toFixed(1)}% of the AMC value`:"";
-function subBud(id){ setTimeout(subAmc,0); unsubBud?.(); S.bud=null; S.budDirty=false; clearTimeout(budT); unsubBud=S.db.doc(`site/${id}/budget/main`).onSnapshot(d=>{ if(S.budDirty||S.pid!==id) return; S.bud=d.exists?d.data():{}; const a=document.activeElement; if(view()==="budget"&&a&&a.closest&&a.closest("#budBox")) budPaint(); else if(view()==="budget"||view()==="overview") render(); },()=>{ S.bud=S.bud||{}; }); }
+let unsubFin=null;
+function subBud(id){ unsubFin?.(); unsubFin=["eic","se","sup","eng","none"].includes(realRole())?null:S.db.doc(`site/${id}/budget/fin`).onSnapshot(d=>{ if(d.exists){ finGot(id,d.data()); later(); } },()=>{}); setTimeout(subAmc,0); unsubBud?.(); S.bud=null; S.budDirty=false; clearTimeout(budT); unsubBud=S.db.doc(`site/${id}/budget/main`).onSnapshot(d=>{ if(S.budDirty||S.pid!==id) return; S.bud=d.exists?d.data():{}; const a=document.activeElement; if(view()==="budget"&&a&&a.closest&&a.closest("#budBox")) budPaint(); else if(view()==="budget"||view()==="overview") render(); },()=>{ S.bud=S.bud||{}; }); }
 function budSave(){ S.budDirty=true; clearTimeout(budT); const id=S.pid, el=$("#budSt"); if(el) el.textContent="Saving…"; budT=setTimeout(async()=>{ const d={...S.bud,updatedAt:new Date().toISOString()}; try{ await S.db.doc(`site/${id}/budget/main`).set(d); if(S.pid===id) S.budDirty=false; const e=$("#budSt"); if(e) e.textContent="Saved"; }catch(e){ S.budDirty=false; toast(saveErr(e)); } },700); }
 function amcPaint(){ if(!isZct(CT())||!$("#amcTop")) return; const A=amcCalc(), s=(id,h)=>{ const e=$("#"+id); if(e) e.innerHTML=h; }; s("amcTop",amcTop(A)); s("amcPl",amcPl(A)); s("amcRoll",amcRoll(A)); A.rows.forEach((w,i)=>{ const e=$("#wr_"+i); if(e) e.placeholder=A.rnd[i]??""; }); A.rows.forEach((w,i)=>{ s("wf_"+i,inr0(w.fund)); s("ww_"+i,esc(w.when)); s("wl_"+i,w.ld?w.ld+"%":""); }); const e=$("#ba_cost"); if(e) e.placeholder=A.dc; }
 const budChk=i=>!(i.q>0)?"":!(i.r>0)?`<span class="pill warn">Fill rate</span>`:i.r>i.pay+0.01?`<span class="pill bad">Loss</span>`:i.spent>i.cost+0.5?`<span class="pill bad">Over</span>`:`<span class="pill ok">OK</span>`;
@@ -3721,6 +3752,7 @@ async function dlReport(kind,btn){
 }
 async function saveProj(patch){ const p=proj(); const d={...p,...patch}; delete d.id; try{ await S.db.doc(`projects/${p.id}`).set(d); return true; }catch(e){ toast(saveErr(e)); return false; } }
 function vReport(v){
+  if(S.invD&&S.invD.pid===S.pid) Object.assign(proj(),{investors:S.invD.investors,invSplit:S.invD.invSplit});
   const p=proj(), c=CT(), W=workPL(), T=workTime(), ro=!S.canWrite, CR=complRows(), bad=CR.filter(r=>/Missing|Expired|Extend|Short|Due|Late|Pending/i.test(r.st)), KB=kindBills();
   const inv=(p.investors&&p.investors.length)?p.investors:[{name:"Investor 1",share:100}], split=invSplitMode(p), log=(p.invlog||[]).map((l,i)=>({...l,i})).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const kpi=(l,val,s,cls="")=>`<div class="kpi ${cls}"><span class="lbl">${l}</span><span class="v">${val}</span><span class="s">${s}</span></div>`, pc=x=>(x*100).toFixed(1)+"%";
@@ -3766,17 +3798,18 @@ function vReport(v){
   const eqInv=L=>{ const e=eqShares(L.length); return L.map((x,i)=>({...x,share:e[i]})); };
   v.onchange=async ev=>{ const rl=ev.target.dataset&&ev.target.dataset.rl; if(rl){ const L=(p.invlog||[]).slice(), i=+ev.target.dataset.i; if(!L[i]) return; L[i]={...L[i],[rl]:ev.target.value.trim()}; if(await saveProj({invlog:L})){ p.invlog=L; toast("Saved — shows in all reports"); } return; }
     if(ev.target.id==="rp_per") S.rpPer=ev.target.value;
-    if(ev.target.id==="rp_split"){ const cur=reInv(); p.invSplit=ev.target.value; p.investors=ev.target.value==="equal"?eqInv(cur):cur; render(); } };
-  v.oninput=ev=>{ if(!ev.target.matches("[data-invs]")) return; if(p.invSplit!=="custom"){ p.invSplit="custom"; const sel=$("#rp_split"); if(sel) sel.value="custom"; }
+    if(ev.target.id==="rp_split"){ const cur=reInv(); p.invSplit=ev.target.value; p.investors=ev.target.value==="equal"?eqInv(cur):cur; keepInv(); render(); } };
+  const keepInv=()=>{ S.invD={pid:S.pid,investors:p.investors,invSplit:invSplitMode(p)}; };
+  v.oninput=ev=>{ if(ev.target.matches("[data-invn]")){ p.investors=reInv(); keepInv(); return; } if(!ev.target.matches("[data-invs]")) return; setTimeout(()=>{ p.investors=reInv(); keepInv(); },0); if(p.invSplit!=="custom"){ p.invSplit="custom"; const sel=$("#rp_split"); if(sel) sel.value="custom"; }
     const t=Math.round(reInv().reduce((s,x)=>s+x.share,0)*100+1e-6)/100, el=$("#rp_shtot"); if(el){ el.textContent=`Shares should add to 100% (now ${t}%).`; el.style.color=Math.abs(t-100)>0.01?"var(--margin)":""; } };
   v.onclick=async ev=>{ const b=ev.target.closest("[data-rp]"); if(!b) return; const a=b.dataset.rp;
     if(["xlsx","html","docx"].includes(a)) return dlReport(a,b);
     const m_=a.match(/^(one|dpr)-(html|xlsx|docx)$/); if(m_) return dlInvestor(m_[1],m_[2],b);
     const readInv=()=>[...v.querySelectorAll("[data-invn]")].map(i=>({name:i.value.trim(),share:num(v.querySelector(`[data-invs="${i.dataset.invn}"]`).value)}));
-    if(a==="invadd"){ let cur=readInv(); cur.push({name:`Investor ${cur.length+1}`,share:0}); if(invSplitMode(p)==="equal") cur=eqInv(cur); else toast("New investor added with 0% — set the shares to total 100%, or press Equal split."); p.investors=cur; render(); return; }
-    if(a==="invdel"){ let cur=readInv(); cur.splice(+b.dataset.i,1); if(invSplitMode(p)==="equal") cur=eqInv(cur); p.investors=cur; render(); return; }
-    if(a==="inveq"){ p.invSplit="equal"; p.investors=eqInv(readInv()); render(); toast("Shares split equally — press Save to keep."); return; }
-    if(a==="invsave"){ let cur=readInv().filter(x=>x.name); const mode=invSplitMode(p); if(mode==="equal") cur=eqInv(cur); const t=Math.round(cur.reduce((s,x)=>s+x.share,0)*100+1e-6)/100; const ok=await saveProj({investors:cur,invSplit:mode,taxPct:num($("#rp_tax").value),gstDeposited:num($("#rp_gst").value)}); if(ok) toast(Math.abs(t-100)>0.01?`Saved — but shares add to ${t}%, not 100%.`:"Investors saved"); return; }
+    if(a==="invadd"){ let cur=readInv(); cur.push({name:`Investor ${cur.length+1}`,share:0}); if(invSplitMode(p)==="equal") cur=eqInv(cur); else toast("New investor added with 0% — set the shares to total 100%, or press Equal split."); p.investors=cur; keepInv(); render(); return; }
+    if(a==="invdel"){ let cur=readInv(); cur.splice(+b.dataset.i,1); if(invSplitMode(p)==="equal") cur=eqInv(cur); p.investors=cur; keepInv(); render(); return; }
+    if(a==="inveq"){ p.invSplit="equal"; p.investors=eqInv(readInv()); keepInv(); render(); toast("Shares split equally — press Save to keep."); return; }
+    if(a==="invsave"){ let cur=readInv().filter(x=>x.name); const mode=invSplitMode(p); if(mode==="equal") cur=eqInv(cur); const t=Math.round(cur.reduce((s,x)=>s+x.share,0)*100+1e-6)/100; const ok=await saveProj({investors:cur,invSplit:mode,taxPct:num($("#rp_tax").value),gstDeposited:num($("#rp_gst").value)}); if(ok){ S.invD=null; render(); } if(ok) toast(Math.abs(t-100)>0.01?`Saved — but shares add to ${t}%, not 100%.`:"Investors saved"); return; }
     if(a==="logadd"){ const d={date:$("#rl_date").value,name:$("#rl_name").value,type:$("#rl_type").value,purpose:$("#rl_type").value==="Withdrawal"?"":$("#rl_purp").value,note:($("#rl_note")?.value||"").trim(),amount:num($("#rl_amt").value),ref:$("#rl_ref").value.trim()}; if(!d.name||!d.amount){ toast("Pick an investor and enter the amount."); return; } if(await saveProj({invlog:[...(p.invlog||[]),d]})){ p.invlog=[...(p.invlog||[]),d]; const F=fundStatus(); toast(F.low?`Entry added — fund still low (${Math.round(F.ratio*100)}%).`:`Entry added — work fund ${inr0(F.bal)}.`); } return; }
     if(a==="fundpct"){ const x=num($("#rp_fpct").value), lv=num($("#rp_flvl").value); if(!(x>0&&x<100)){ toast("Enter a % between 1 and 99."); return; } if(await saveProj({fundAlertPct:x,fundLevel:lv>0?lv:null})){ p.fundAlertPct=x; p.fundLevel=lv>0?lv:null; toast(`Saved — alert when work fund falls to ${x}% of ${lv>0?inr0(lv):"the auto level"}`); render(); } return; }
     if(a==="fundcopy"){ const t=fundMsg(fundStatus()); try{ await navigator.clipboard.writeText(t); toast("Fund request copied — paste it in WhatsApp / mail."); }catch{ toast("Couldn't copy here — the message is shown in the Fund status panel."); } return; }
@@ -5670,7 +5703,7 @@ async function eotExcel(rng){ const ExcelJS=await loadExcelJS(), E=eotCalc(rng),
     {f:`="LD is presently worked out up to "&TEXT(Inputs!B18,"dd.mm.yyyy")&" ("&'Hindrance Analysis'!B${R(19)}&" day(s) beyond the justified date "&TEXT('Hindrance Analysis'!B${R(27)},"dd.mm.yyyy")&" = Rs. "&TEXT('Hindrance Analysis'!B${R(36)},"[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0")&"). If the actual completion date is entered (Inputs!B16), the delay and LD recalculate automatically."`},
     {t:c.eotUpto?`Earlier EOT granted up to ${fmtD(c.eotUpto)}${c.eotLD?" ("+c.eotLD+")":""}.`:"No previous EOT granted.",red:false}];
   obs.forEach((x,i)=>{ const r=4+i; put(O,"A"+r,i+1,{v:"top",wrap:true,bd:true,fill:x.red?RED:undefined}); put(O,"B"+r,x.f||((x.red?"RED FLAG — ":"")+x.t),{v:"top",wrap:true,bd:true,fill:x.red?RED:undefined,col:x.red?RT:undefined}); O.getRow(r).height=Math.max(15,Math.ceil(String(x.t||"x".repeat(200)).length/150)*13+4); });
-  return {buf:await wb.xlsx.writeBuffer(),flags,just,unj,ld}; }
+  return {buf:await uniBook(wb).xlsx.writeBuffer(),flags,just,unj,ld}; }
 
 /* ---------- Hindrance from every source (register + daily site + approvals awaited from CWC) → NIT check → EOT letter & Excel ---------- */
 const DEPT_SUB=["dev","mat","jmf","drw"], DEPT_LT={ei:"Approval of extra / substitute item rate",tds:"Approval of deviation statement",drw:"Drawings / decision / site clearance"};
@@ -5735,7 +5768,7 @@ async function eotPack(kind,d,fmt,btn){ if(!S.downloads){ toast("Downloads aren'
   if(kind==="cond"){ confirmCond(); return; } const rng=eotRng(kind,d), E=eotCalc(rng); if(!E.H.length&&fmt!=="xlsx"){ toast("No hindrance recorded for "+rng.label+"."); return; }
   const old=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent="Preparing…"; }
   try{ const l={...letterDraft("eot",{rng}),rng}, docs=[...letterDoc(l),hindCheckDoc(rng),hindDayDoc(rng)], p=proj()||{}, fn=`${(p.name||"Work").replace(/[^\w\- ]+/g,"").trim().slice(0,40)} - EOT ${kind==="month"?rng.label:"up to "+dmy(todayISO())}`.replace(/[^\w\- .]+/g," ").replace(/\s+/g," ").trim();
-    if(fmt==="xlsx"){ const X=await eotExcel(rng); await S.downloads.save({filename:fn+" - CWC EOT sheet.xlsx",data:X.buf}); toast(`EOT sheet saved — ${X.flags.filter(f=>f.red).length} red flag(s) to settle`); if(btn){ btn.disabled=false; btn.textContent=old; } return; }
+    if(fmt==="xlsx"){ const X=await eotExcel(rng); await S.downloads.save({filename:fn+" - EOT sheet.xlsx",data:X.buf}); toast(`EOT sheet saved — ${X.flags.filter(f=>f.red).length} red flag(s) to settle`); if(btn){ btn.disabled=false; btn.textContent=old; } return; }
     else if(fmt==="docx") await S.downloads.save({filename:fn+".docx",data:await packDocx(docs)});
     else await S.downloads.save({filename:fn+" (open, then Save as PDF).html",data:packHTML(await inlineFigs(docs),{print:true})});
     toast("EOT "+(fmt==="xlsx"?"sheet":"letter")+" saved"); }
@@ -5833,9 +5866,9 @@ async function sitePrint(kind,d,btn){
   if(!S.downloads){ toast("Downloads aren't available in this view."); return; }
   const p=proj()||{}, nm=(p.name||"Work").replace(/[^\w\- ]+/g,"").trim().slice(0,40), [wa,wz]=weekOf(d), ym=d.slice(0,7), old=btn?.textContent; if(btn){ btn.disabled=true; btn.textContent="Preparing…"; }
   try{ let file, data;
-    if(kind==="day"){ file=`${nm} - Daily site form ${dmy(d)}`; data=dayFormDoc([d],false); }
-    if(kind==="blank"){ file=`${nm} - Daily site form (blank)`; data=dayFormDoc([""],true); }
-    if(kind==="wkforms"||kind==="moforms"){ const [a,z]=kind==="wkforms"?[wa,wz]:[ym+"-01",lastDay(ym)], L=formDates(a,z); if(!L.length){ toast("No days to print in this period yet."); throw {code:"declined"}; } file=`${nm} - Daily site forms ${dmy(a)} to ${dmy(z)}`; data=dayFormDoc(L,false); }
+    if(kind==="day"){ file=`${nm} - Daily site form ${dmy(d)}`; data=uniHTML(dayFormDoc([d],false)); }
+    if(kind==="blank"){ file=`${nm} - Daily site form (blank)`; data=uniHTML(dayFormDoc([""],true)); }
+    if(kind==="wkforms"||kind==="moforms"){ const [a,z]=kind==="wkforms"?[wa,wz]:[ym+"-01",lastDay(ym)], L=formDates(a,z); if(!L.length){ toast("No days to print in this period yet."); throw {code:"declined"}; } file=`${nm} - Daily site forms ${dmy(a)} to ${dmy(z)}`; data=uniHTML(dayFormDoc(L,false)); }
     if(kind==="wpr"){ file=`${nm} - Weekly progress report ${dmy(wa)} to ${dmy(wz)}`; data=packHTML(await inlineFigs(wprDocs({wFrom:wa,wTo:wz})),{print:true}); }
     if(kind==="musblank"){ file=`${nm} - Muster roll for site ${monLabel(ym)}`; data=packHTML([musterDoc(ym,true)],{print:true}); }
     if(kind==="mus"){ const L=labourBill(ym+"-01",lastDay(ym)), cats=L.cats, rowC=k=>{ const x=cats[k]||{n:0,days:0,wages:0}; return [k,x.n||"",x.days||"",x.wages?n2(x.wages):"","Nil","Nil",""]; };
@@ -5957,6 +5990,7 @@ function costing(){
     expandMats(li,L).forEach(m=>{ const k=matKey(m), c=convOf(p,{key:k,name:m.name,unit:m.unit}); i.mat+=m.qty*uf*i.ex*c.f*rateOf(k); }); i.matTh=true; });
   const items=Object.values(I), acts={}; items.forEach(i=>{ const A=acts[i.act]||(acts[i.act]={act:i.act,n:0,val:0,lab:0,mat:0,mach:0}); A.n++; A.val+=i.val; A.lab+=i.lab; A.mat+=i.mat; A.mach+=i.mach; });
   const T=items.reduce((s,i)=>({val:s.val+i.val,lab:s.lab+i.lab,mat:s.mat+i.mat,mach:s.mach+i.mach,unb:s.unb+Math.max(0,i.ex-i.billed)*num(i.b.rate)}),{val:0,lab:0,mat:0,mach:0,unb:0});
+  if(un.lab||un.mat||un.mach){ T.lab+=un.lab; T.mat+=un.mat; T.mach+=un.mach; acts._un={act:"Days with no quantity entered",n:0,val:0,lab:un.lab,mat:un.mat,mach:un.mach}; }
   return {items,acts:Object.values(acts).sort((a,b)=>b.val-a.val),T,un,md,open:P.filter(d=>!d.final&&Object.keys(d.qty||{}).length).length};
 }
 function sitePay(){ const P={}; (S.progress||[]).forEach(d=>(d.lab||[]).forEach(l=>{ const n=(l.p||"").trim(); if(!n) return; const x=P[n]||(P[n]={name:n,amt:0,last:""}); x.amt+=num(l.nos)*num(l.rate); if(d.id>x.last) x.last=d.id; }));
@@ -5973,7 +6007,7 @@ function vCost(v){
   <div class="panel"><h3 style="margin-bottom:8px">Activity-wise</h3><div class="tbl-wrap"><table class="led"><thead><tr><th>Activity</th><th class="n">Items</th><th class="n">Value</th><th class="n">Labour</th><th class="n">Material</th><th class="n">Machinery</th><th class="n">Direct cost</th><th class="n">Margin</th><th class="n">Margin %</th></tr></thead><tbody>
    ${K.acts.map(a=>{ const d=a.lab+a.mat+a.mach, m=tx(a.val)-d; return `<tr style="cursor:default"><td>${esc(a.act)}</td><td class="n">${a.n}</td><td class="n">${inr0(a.val)}</td><td class="n">${inr0(a.lab)}</td><td class="n">${inr0(a.mat)}</td><td class="n">${inr0(a.mach)}</td><td class="n">${inr0(d)}</td><td class="n" style="color:var(${m<0?"--margin":"--ok"})">${inr0(m)}</td><td class="n">${pc(m,tx(a.val))}</td></tr>`; }).join("")}</tbody>
    <tfoot><tr><td>Total</td><td></td><td class="n">${inr0(T.val)}</td><td class="n">${inr0(T.lab)}</td><td class="n">${inr0(T.mat)}</td><td class="n">${inr0(T.mach)}</td><td class="n">${inr0(dc)}</td><td class="n">${inr0(tx(T.val)-dc)}</td><td class="n">${pc(tx(T.val)-dc,tx(T.val))}</td></tr></tfoot></table></div>
-   ${K.un.lab+K.un.mat+K.un.mach?`<p class="faint" style="font-size:12px;margin:6px 0 0">Not allocated (days with no work recorded): labour ${inr0(K.un.lab)}, material ${inr0(K.un.mat)}, machinery ${inr0(K.un.mach)}.</p>`:""}</div>
+   ${K.un.lab+K.un.mat+K.un.mach?`<p class="faint" style="font-size:12px;margin:6px 0 0">Included in the total, on days with no quantity entered: labour ${inr0(K.un.lab)}, material ${inr0(K.un.mat)}, machinery ${inr0(K.un.mach)}.</p>`:""}</div>
   <div class="panel"><h3 style="margin-bottom:8px">Item-wise</h3><div class="tbl-wrap"><table class="led"><thead><tr><th>Item</th><th>Description</th><th class="n">WO qty</th><th class="n">Executed</th><th class="n">Billed</th><th class="n">Rate</th><th class="n">Value</th><th class="n">Labour</th><th class="n">Material</th><th class="n">Cost / unit</th><th class="n">Margin</th></tr></thead><tbody>
    ${K.items.filter(i=>i.ex||i.lab||i.mat).map(i=>{ const d=i.lab+i.mat+i.mach, m=tx(i.val)-d; return `<tr data-editboq="${esc(i.b.id)}"><td class="mono nowrap">${esc(i.b.sno||"")} <span class="faint">${esc(i.b.dsrNo||"")}</span></td><td class="desc">${esc(String(i.b.desc).slice(0,70))}<div class="faint" style="font-size:11px">${esc(i.act)}</div></td><td class="n">${q3(i.b.qty)}</td><td class="n">${q3(i.ex)}${num(i.b.qty)&&i.ex>num(i.b.qty)*1.25?` <span class="pill bad">${Math.round(i.ex/num(i.b.qty)*100)}%</span>`:""}</td><td class="n">${q3(i.billed)}</td><td class="n">${n2(i.b.rate)}</td><td class="n">${inr0(i.val)}</td><td class="n">${inr0(i.lab)}</td><td class="n">${inr0(i.mat)}${i.matTh&&i.mat?` <span class="faint" title="Theoretical: DAR coefficient × executed qty × average rate">th.</span>`:""}</td><td class="n">${i.ex?inr(d/i.ex):"—"}</td><td class="n" style="color:var(${m<0?"--margin":"--ok"})">${inr0(m)}</td></tr>`; }).join("")||`<tr><td colspan="11" class="muted" style="padding:16px;text-align:center">No executed work yet.</td></tr>`}</tbody></table></div></div>
   <div class="grid2"><div class="panel"><h3 style="margin-bottom:8px">Bill-wise account</h3>${BA.length?`<div class="tbl-wrap"><table class="led"><thead><tr><th>Bill</th><th>Period</th><th class="n">Invoice</th><th class="n">Net due</th><th class="n">Received</th><th class="n">Cash spend</th><th class="n">Net − spend</th></tr></thead><tbody>${BA.map(x=>`<tr style="cursor:default"><td>${esc(x.b.billNo)}</td><td class="mono nowrap" style="font-size:12px">${x.from?fmtD(x.from):"start"} – ${fmtD(x.to)}</td><td class="n">${inr0(x.inv)}</td><td class="n">${inr0(x.net)}</td><td class="n">${x.recd?inr0(x.recd):"—"}</td><td class="n">${inr0(x.cash)}</td><td class="n" style="color:var(${x.net-x.cash<0?"--margin":"--ok"})">${inr0(x.net-x.cash)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">No RA bills yet.</p>`}</div>
@@ -5989,7 +6023,7 @@ function vCost(v){
 /* ---------- Portfolio ---------- */
 async function loadPortfolio(){
   if(!S.db||S.port.loading) return; S.port.loading=true; render();
-  try{ const out=[]; for(const p of S.projects){ const [es,bs,vp,vn]=await Promise.all([S.db.collection(`site/${p.id}/expenses`).get(),S.db.collection(`projects/${p.id}/bills`).get(),S.db.collection(`site/${p.id}/vpay`).get(),S.db.collection(`site/${p.id}/vendors`).get()]);
+  try{ const out=[]; for(const p of S.projects){ if(!finOf[p.id]) try{ const f=await S.db.doc(`site/${p.id}/budget/fin`).get(); if(f.exists) finGot(p.id,f.data()); }catch{} const [es,bs,vp,vn]=await Promise.all([S.db.collection(`site/${p.id}/expenses`).get(),S.db.collection(`projects/${p.id}/bills`).get(),S.db.collection(`site/${p.id}/vpay`).get(),S.db.collection(`site/${p.id}/vendors`).get()]);
       out.push({id:p.id,E:es.docs.map(d=>({id:d.id,...d.data()})),B:bs.docs.map(d=>({id:d.id,...d.data()})),P:vp.docs.map(d=>({id:d.id,...d.data()})),V:vn.docs.map(d=>({id:d.id,...d.data()}))}); }
     S.port.data=out; S.port.at=Date.now(); }
   catch(e){ toast("Couldn't load every project. Try Refresh."); }
@@ -6397,7 +6431,8 @@ async function restoreBackup(file){ let B; try{ B=JSON.parse(await file.text());
   if(!confirm(`Restore ${B.works.length} work${B.works.length>1?"s":""} (${B.records||"?"} records, backed up ${fmtD(String(B.exportedAt).slice(0,10))}) as NEW work${B.works.length>1?"s":""}? Existing works are not changed.`)) return;
   let n=0, made=null; const put=async(path,list)=>{ for(let i=0;i<list.length;i+=6) await Promise.all(list.slice(i,i+6).map(x=>S.db.doc(`${path}/${x.id}`).set(x.data))); n+=list.length; };
   toast("Restoring… please keep the app open");
-  try{ for(let w of B.works){
+  try{ for(const k of B.contracts||[]){ const cr=S.db.doc(`contracts/${k.id}`); if(!(await cr.get()).exists){ await cr.set(k.data); n++; } }
+    for(let w of B.works){
       const files=w.files||{}; if(Object.keys(files).length&&S.assets){ const M={}; for(const [u,d] of Object.entries(files)){ try{ const m=/^data:([^;,]*)[^,]*;base64,(.*)$/s.exec(d); if(!m) continue; const bin=atob(m[2]), a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); const q=await S.assets.upload(new Blob([a],{type:m[1]})); if(q&&q.url) M[u]=q.url; }catch{} }
         const {files:_f,...rest}=w; w=JSON.parse(JSON.stringify(rest).replace(/(?:\/_blob\/|fsmedia:)[A-Za-z0-9]+/g,x=>M[x]||x)); }
       let ref=S.db.doc(`projects/${w.id}`), same=false; try{ same=!(await ref.get()).exists; }catch{} if(!same) ref=S.db.collection("projects").doc(); made=made||ref.id;
@@ -6444,7 +6479,7 @@ async function boot(){
   db.collection("contracts").onSnapshot(s=>{ S.allContracts=s.docs.map(d=>({id:d.id,...d.data()})); applyVisibleProjects(); later(); },()=>{});
   S.db.collection("projects").onSnapshot(s=>{
     if(!s.metadata.fromCache){ clearTimeout(timer); S.offline=false; }
-    S.allProjects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))); mergePeople(); syncPeople(); applyVisibleProjects();
+    S.allProjects=s.docs.map(d=>finJoin({id:d.id,...d.data()})).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))); mergePeople(); syncPeople(); applyVisibleProjects();
     S.loadedProjects=true; setTimeout(watchAll,0); setTimeout(watchDocs,0); setTimeout(watchTeam,0); if(!S._mig){ S._mig=1; setTimeout(migrateSiteData,1500); }
     if(S.port.data && S.port.data.map(x=>x.id).sort().join()!==S.projects.map(x=>x.id).sort().join()) S.port.data=null;
     if(!S.projects.some(p=>p.id===S.pid)){ const saved=store.get("ledger.pid"); const pick=S.projects.find(p=>p.id===saved)||S.projects[0]; if(pick) selectProject(pick.id); else { S.pid=null; render(); } }
