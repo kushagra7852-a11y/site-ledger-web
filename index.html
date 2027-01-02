@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en" data-theme="light" style="color-scheme:light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="robots" content="noindex"><title>Site Ledger</title>
-<meta name="theme-color" content="#FFFFFF"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Site Ledger">
+<meta name="robots" content="noindex"><title>Project Management 7/11</title>
+<meta name="theme-color" content="#FFFFFF"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Project Management 7/11">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>*,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}</style>
 <script src="lib/firebase-app-compat.js"></script><script src="lib/firebase-auth-compat.js"></script><script src="lib/firebase-firestore-compat.js"></script>
@@ -63,11 +63,17 @@ mark{background:#FFE58A;color:#111;border-radius:2px;padding:0 1px}
 .tabs a .cnt{font-family:var(--f-mono);font-size:11px;background:var(--margin-soft);color:var(--margin);border-radius:9px;padding:0 6px;margin-left:5px}
 
 [hidden]{display:none!important}
-/* laptop: everyone except office admin/EIC gets the same simple home and short menu */
+@media (min-width:641px){.top .proj{flex:1 1 auto;min-width:min-content}.top .proj select{flex:1 1 180px;min-width:180px}.top .proj label{display:none}#viewAs{max-width:120px}#hdrSearch{flex:0 1 180px!important}.top .brand{font-size:15px}.top .wrap:first-child{flex-wrap:wrap}}
+/* laptop: everyone except the owner gets the same simple home and short menu */
 @media (min-width:641px){body.simple .tabs{display:none}body.simple .mods{padding:8px 0 10px;flex-wrap:wrap}body.simple .mods a{font-size:14px;padding:8px 14px}body.mhome .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}body.mhome .mbar{display:none}}
 /* the bottom bars return a moment after typing ends, so that they never catch the tap meant for a button under them */
 .bnav,.sendbar{transition:visibility 0s .35s}
 @media (max-width:640px){body:has(input:focus,textarea:focus) :is(.bnav,.sendbar){visibility:hidden;transition:none}.sdt{position:sticky;left:0;width:calc(100vw - 34px);padding:10px 12px}.sdt table.led td,.sdt table.led th{padding:8px 6px;white-space:normal}.sdt .acts>*{flex:1 1 100%;min-width:0!important;justify-content:center}}
+.star{color:var(--margin);font-weight:700}
+.dst{display:flex;gap:8px;flex-wrap:wrap}.dst .btn{flex:1 1 auto;justify-content:center}
+.mlist.dil>.di{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:14px 16px;cursor:default}.mlist.dil>.di:active{background:none}
+.dih{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.dih b{font-weight:600;line-height:1.35}.dih .pill{flex:none}
+.dia{display:flex;gap:8px;flex-wrap:wrap}.dif{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;font-size:14px;overflow-wrap:anywhere}
 /* contractor: entries saved but not sent yet */
 .sdt{padding:8px 10px}
 .sendbar{position:fixed;inset:auto 0 0;z-index:8;background:var(--warn-soft);color:var(--ink);border-top:1px solid var(--line);padding:9px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14.5px}
@@ -272,7 +278,7 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100vh - 42px)}
 
 <header class="top">
   <div class="wrap">
-    <div class="brand"><i aria-hidden="true"></i>Site Ledger</div>
+    <div class="brand"><i aria-hidden="true"></i>Project Management 7/11</div>
     <button class="mbar" id="mBack" type="button" aria-label="Back"><svg class="mi" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="proj">
       <label for="projSel" class="lbl" style="white-space:nowrap">Project</label>
@@ -318,7 +324,7 @@ const DEFAULT_CATS = headsFromTemplate("civil").map(h=>h.name);
 const CAT_ALIAS = {"cable":"Cables & Wires","cables":"Cables & Wires","wire":"Cables & Wires","wires":"Cables & Wires","conduit":"Conduits & Accessories","light":"Light Fittings","lights":"Light Fittings","fan":"Fans","mcb":"MCB / DB / Switchgear","switchgear":"MCB / DB / Switchgear","earthing":"Earthing Material","electrician":"Electrician","wireman":"Wireman","helper":"Helper / Coolie","labour":"Helper / Coolie","coolie":"Helper / Coolie","mason":"Mason / Mistri","mistri":"Mason / Mistri","steel":"TMT Steel","rod":"TMT Steel","bricks":"Bricks / Blocks","diesel":"Diesel & Fuel","fuel":"Diesel & Fuel","jcb":"JCB / Excavator Hire","transport":"Transport / Tractor","salary":"Engineer / Supervisor Salary","rent":"Room Rent","travel":"Travelling","food":"Food & Refreshment","bitumen":"Bitumen / Emulsion","testing":"Material Testing","royalty":"Royalty / Mining","cess":"Labour Cess","mistri work":"Mason Work","mason work mistri":"Mason Work","mason work":"Mason Work","monsur work mistri":"Civil Work","plumbing work":"Plumbing Work","paint mistri":"Paint Mistri","brick":"Brick","sand":"Sand & Aggregate","aggregate":"Sand & Aggregate","cement":"Cement","tmt":"TMT","paint":"Paint","bamboo":"Bamboo","shuttering ply":"Shuttering Ply","tiels":"Tiles","tiles":"Tiles","nails":"Nails","travelling expences":"Travelling Expenses","travelling expenses":"Travelling Expenses","office expences":"Office Expenses","office expenses":"Office Expenses","documentation charge":"Documentation Charge","plumding material":"Plumbing Material","plumbing material":"Plumbing Material","paint tools":"Paint Tools","putty":"Putty","civil work":"Civil Work","civil works":"Civil Work","misc":"Misc"};
 const MODES = ["GPay/UPI","Online","Bank transfer","Cash","Cheque","Offline"];
 const BILL_STATUS = ["Draft","Submitted","Passed","Received"];
-const TABS = [["contract","NIT / ZMC contract"],["overview","Overview"],["msheet","Measurement sheet"],["report","Investor dashboard"],["budget","Budget"],["reports","Report centre"],["progress","Progress"],["site","Daily site"],["boq","BOQ"],["sitemanual","Site manual"],["rabill","RA / Final bill"],["letters","Letters & EOT"],["comm","Communication with dept."],["materials","Materials"],["cost","Cost analysis"],["expenses","Expenses"],["labour","Labour"],["bills","Receipts"],["payees","Vendor ledger & GST"],["checks","Checks"],["assistant","Assistant"],["library","DAR library"],["refs","References"],["portfolio","All projects"],["guide","Guide & training"],["compliance","Compliance"],["tests","Tests & registers"],["search","Search"],["team","Team & roles"],["subs","Submissions & decisions"]];
+const TABS = [["contract","NIT / ZMC contract"],["overview","Overview"],["msheet","Measurement sheet"],["report","Investor dashboard"],["budget","Budget"],["reports","Report centre"],["progress","Progress"],["site","Daily site"],["boq","BOQ"],["sitemanual","Site manual"],["rabill","RA / Final bill"],["letters","Letters & EOT"],["comm","Communication with dept."],["materials","Materials"],["cost","Cost analysis"],["expenses","Expenses"],["labour","Labour"],["bills","Receipts"],["payees","Vendor ledger & GST"],["checks","Checks"],["assistant","Assistant"],["library","DAR library"],["refs","References"],["portfolio","All projects"],["guide","Guide & training"],["compliance","Compliance"],["tests","Tests & registers"],["search","Search"],["team","Team & roles"],["subs","Submissions & decisions"],["docs","Documents"]];
 
 /* ---------- state ---------- */
 const S = { db:null, user:null, sample:null, downloads:null, canWrite:true, tools:false,
@@ -512,7 +518,7 @@ function rqText(q){ const k=rqKind(q), d=q.data||q.base||{}, B=Object.fromEntrie
       tot=(S.msheet||[]).filter(e=>e.boqId===d.boqId&&!has1.has(`projects/${S.pid}/msheet/${e.id}`)).reduce((s,e)=>s+num(e.qty),0)+oth.reduce((s,z)=>s+num(z.data.qty),0)+(q.op==="del"?0:num(d.qty)), over=num(b.qty)&&tot>num(b.qty)*1.0001;
     return {t:`${b.sno||""} ${String(b.desc||"Item").slice(0,70)}`,d:`${fmtD(d.date)} · <b>${q3(d.qty)} ${esc(b.unit||"")}</b> · all measured ${q3(tot)} of ${q3(b.qty)} in work order`,w:over?`Exceeds work order quantity by ${q3(tot-num(b.qty))} ${esc(b.unit||"")}`:"",
       x:(d.rows||[]).map(r=>{ let f=[]; try{ f=mCheck(b,r)||[]; }catch{} return `${esc(r.d||"—")}: ${["n","l","b","h"].map(z=>r[z]).filter(z=>has(z)&&z!=="").join(" × ")||""} = ${q3(effQty(r))}${f.length?` <span style="color:var(--margin)">${esc(f.map(z=>z.msg).join("; "))}</span>`:""}`; }).join("<br>")}; }
-  if(k==="bills") return {t:`${d.billNo||"Bill"}`,d:`${fmtD(d.from)} to ${fmtD(d.to||d.measDate)} · ${Object.keys(d.qty||{}).length} item(s) · <b>${inr0(rqGross(d))}</b>${d.finalisedAt?" · finalised by contractor":""}`,w:"",x:Object.entries(d.qty||{}).map(([i,v])=>`${esc(B[i]?.sno||"")} ${esc(String(B[i]?.desc||i).slice(0,60))}: ${q3(v)} ${esc(B[i]?.unit||"")}`).join("<br>")};
+  if(k==="bills") return {t:`${d.billNo||"Bill"}`,d:`${fmtD(d.from)} to ${fmtD(d.to||d.measDate)} · ${Object.keys(d.qty||{}).length} item(s) · <b>${inr0(rqGross(d))}</b>${d.finalisedAt?" · finalised by contractor":""}${(()=>{ try{ const R=docBillRows(proj(),{...d,id:q.path.split("/").pop()}).filter(r=>r.m); return ` · documents ${R.filter(r=>r.ok).length} of ${R.length}`; }catch{ return ""; } })()}`,w:"",x:Object.entries(d.qty||{}).map(([i,v])=>`${esc(B[i]?.sno||"")} ${esc(String(B[i]?.desc||i).slice(0,60))}: ${q3(v)} ${esc(B[i]?.unit||"")}`).join("<br>")};
   if(k==="meas"){ const b=B[q.path.split("/").pop()]||{}; return {t:`${b.sno||""} ${String(b.desc||"").slice(0,70)}`,d:`${(d.rows||[]).length} measurement line(s) in the bill`,w:"",x:""}; }
   const C=rqChanges(q); return {t:k==="work"?RQ_N.work:d.title||d.name||d.subject||d.test||RQ_N[k],d:`${C.length} field(s)`,w:"",x:C.slice(0,40).map(([l,a,b])=>`${esc(l)}: ${q.base?`<s class="faint">${esc(rqVal(a))}</s> → `:""}${esc(rqVal(b))}`).join("<br>")}; }
 function rqGross(d){ try{ return billCalc(d).total; }catch{ return num(d.gross); } }
@@ -553,7 +559,12 @@ const rqWith=ids=>{ const S0=rqSent(), L=S0.filter(q=>ids.includes(q.id)); for(c
 document.addEventListener("click",async ev=>{ const b=ev.target.closest("[data-rq]"); if(!b||b.disabled) return; const a=b.dataset.rq, id=b.dataset.id, raw=S.db&&S.db.raw; if(!raw) return; ev.stopPropagation(); b.disabled=true;
   const upd=(q,x)=>raw.doc(`site/${S.pid}/reqs/${q.id}`).set({...(({id,...z})=>z)(q),...x});
   try{
-    if(a==="send"){ const L=rqMine(); for(const q of L) await upd(q,{status:"sent",sentAt:new Date().toISOString()}); toast("Sent for approval"); }
+    if(a==="send"){ let L=rqMine(); const held=[]; for(const q of L.filter(q=>rqKind(q)==="bills"&&q.op!=="del")){ const h=docHold(proj(),{...q.data,id:q.path.split("/").pop()}); if(h.length) held.push({q,h}); }
+      if(held.length){ L=L.filter(q=>!held.some(x=>q.path===x.q.path||q.path.startsWith(x.q.path+"/"))); if(L.length) for(const q of L) await upd(q,{status:"sent",sentAt:new Date().toISOString()});
+        const x=held[0]; S.dv={stage:x.h[0].k[0]==="a"?"A":x.h[0].k[0]==="c"?"C":"B",bill:x.q.path.split("/").pop(),ask:"",pend:true};
+        dlg.innerHTML=`<div class="dh"><h3>Bill not sent yet</h3><button class="btn ghost sm" type="button" data-act="close" aria-label="Close">✕</button></div><div class="db" style="display:block"><p style="margin:0 0 8px">${x.h.length} starred document${x.h.length===1?"":"s"} for ${esc(x.q.data.billNo||"this bill")} ${x.h.length===1?"is":"are"} not uploaded and ${x.h.length===1?"has":"have"} no date. Upload each one, or press Need time and give a date.</p><p lang="hi" class="muted" style="margin:0 0 8px">कागज अपलोड करें या देने की तारीख लिखें।</p><ul style="margin:0 0 0 18px;padding:0">${x.h.slice(0,6).map(r=>`<li>${esc(r.n)}</li>`).join("")}${x.h.length>6?`<li>and ${x.h.length-6} more</li>`:""}</ul>${L.length?`<p class="muted" style="margin:10px 0 0">The other ${L.length} entr${L.length===1?"y was":"ies were"} sent.</p>`:""}</div><div class="df"><div class="r"><button class="btn pri" type="button" data-act="docs">Open documents</button></div></div>`;
+        dlg.querySelector("[data-act=close]").onclick=()=>dlg.close(); dlg.querySelector("[data-act=docs]").onclick=()=>{ dlg.close(); location.hash="docs"; render(); }; dlg.showModal(); return; }
+      for(const q of L) await upd(q,{status:"sent",sentAt:new Date().toISOString()}); toast("Sent for approval"); }
     if(a==="undo"){ const q=(S.reqs||[]).find(x=>x.id===id); if(q) for(const x of (S.reqs||[]).filter(x=>x.id===id||x.path.startsWith(q.path+"/"))) if(x.status!=="approved") await raw.doc(`site/${S.pid}/reqs/${x.id}`).delete(); toast("Removed"); }
     if(!canApprove()) return;
     if(a==="ok"||a==="all"){ const R=await rqApply(a==="all"?rqSent():rqWith([id])); toast(`${R.n} entr${R.n===1?"y":"ies"} approved${R.clash?` · ${R.clash} value(s) had also been changed by the office — please check them`:""}`); }
@@ -664,11 +675,11 @@ const ROLE_NAME=Object.fromEntries(ROLE_LIST);
 const ROLE_NOTE={admin:"Everything, assigns roles",eic:"CWC side: contract, BOQ, measurements, bills check, EOT / letters, tests, approvals",se:"CWC site: daily site, measurements, tests, hold points, site manual",sup:"Contractor's engineer or supervisor — daily site, labour, progress; measurements and tests go to the Admin for approval",con:"Contractor: own finance, daily site; measurements, bills, tests, letters and firm details go to the Admin for approval",acc:"Accounts: expenses, receipts, payees, RA bill TDS / FDS, reports",inv:"Investor: dashboards and reports, read-only"};
 // w = can enter / edit, r = view only; tabs not listed are hidden for that role
 const ROLE_TABS={
-  eic:{subs:"w",contract:"w",msheet:"w",reports:"r",progress:"w",site:"w",boq:"w",sitemanual:"w",rabill:"w",letters:"w",comm:"w",labour:"r",library:"w",refs:"r",compliance:"w",tests:"w",search:"r",guide:"r",assistant:"w"},
-  se:{subs:"w",msheet:"w",progress:"w",site:"w",boq:"r",sitemanual:"w",rabill:"r",letters:"r",comm:"r",labour:"r",library:"r",refs:"r",compliance:"w",tests:"w",search:"r",guide:"r",assistant:"w"},
-  sup:{subs:"w",site:"w",progress:"w",labour:"w",msheet:"w",tests:"w",sitemanual:"r",guide:"r"},
-  con:{subs:"w",contract:"r",overview:"r",budget:"w",msheet:"w",report:"r",reports:"r",progress:"w",site:"w",boq:"r",sitemanual:"r",rabill:"w",letters:"w",comm:"w",materials:"r",cost:"r",expenses:"w",labour:"w",bills:"r",payees:"w",checks:"r",assistant:"w",library:"r",refs:"r",portfolio:"r",guide:"r",compliance:"r",tests:"w",search:"r"},
-  acc:{subs:"r",overview:"r",report:"r",reports:"r",expenses:"r",bills:"r",payees:"r",cost:"r",checks:"r",rabill:"r",msheet:"r",boq:"r",materials:"r",letters:"r",comm:"r",portfolio:"r",search:"r",guide:"r"},
+  eic:{subs:"w",docs:"w",contract:"w",msheet:"w",reports:"r",progress:"w",site:"w",boq:"w",sitemanual:"w",rabill:"w",letters:"w",comm:"w",labour:"r",library:"w",refs:"r",compliance:"w",tests:"w",search:"r",guide:"r",assistant:"w"},
+  se:{subs:"w",docs:"w",msheet:"w",progress:"w",site:"w",boq:"r",sitemanual:"w",rabill:"r",letters:"r",comm:"r",labour:"r",library:"r",refs:"r",compliance:"w",tests:"w",search:"r",guide:"r",assistant:"w"},
+  sup:{subs:"w",docs:"w",site:"w",progress:"w",labour:"w",msheet:"w",tests:"w",sitemanual:"r",guide:"r"},
+  con:{subs:"w",docs:"w",contract:"r",overview:"r",budget:"w",msheet:"w",report:"r",reports:"r",progress:"w",site:"w",boq:"r",sitemanual:"r",rabill:"w",letters:"w",comm:"w",materials:"r",cost:"r",expenses:"w",labour:"w",bills:"r",payees:"w",checks:"r",assistant:"w",library:"r",refs:"r",portfolio:"r",guide:"r",compliance:"r",tests:"w",search:"r"},
+  acc:{subs:"r",docs:"r",overview:"r",report:"r",reports:"r",expenses:"r",bills:"r",payees:"r",cost:"r",checks:"r",rabill:"r",msheet:"r",boq:"r",materials:"r",letters:"r",comm:"r",portfolio:"r",search:"r",guide:"r"},
   inv:{report:"r",reports:"r",portfolio:"r"}
 };
 const realRole=()=>{ if(!S.user||!S.db||S.isOwner) return "admin"; const m=(S.team||[]).find(t=>t.id===S.me); return m?m.role:"none"; };
@@ -714,7 +725,7 @@ async function vCodes(el){ if(!el) return; const C=await S.user.codes.list().cat
     const b=f.querySelector("[type=submit]"); b.disabled=true; try{ await make({name,role,projects,contracts:ctr(projects),needLoc:f.querySelector("#cdL").checked,password:mkPw()}); }catch(e){ toast("Login not made: "+(e.message||e)); b.disabled=false; } });
   el.onclick=async ev=>{ const b=ev.target.closest("[data-cd]"); if(!b) return; const a=b.dataset.cd, id=b.dataset.id, t=T.find(x=>x.id===id), c=C.find(x=>x.id===id);
     try{ if(a==="done"){ S.newCode=null; render(); }
-      if(a==="copy"){ await navigator.clipboard.writeText(`Site Ledger login\nRegistration code: ${G.code}\nPassword: ${G.password}${S.user.codes.link?`\nOpen: ${S.user.codes.link}`:""}`); toast("Copied"); }
+      if(a==="copy"){ await navigator.clipboard.writeText(`Project Management 7/11 login\nRegistration code: ${G.code}\nPassword: ${G.password}${S.user.codes.link?`\nOpen: ${S.user.codes.link}`:""}`); toast("Copied"); }
       if(a==="block"||a==="open"){ const {id:_,...d}=t; await S.db.doc(`team/${id}`).set({...d,active:a==="open"}); toast(a==="open"?"Allowed again":"Blocked. This person can no longer open the app."); }
       if(a==="renew"&&t){ if(!confirm(`Make a new code and password for ${c.name}? The old code stops working.`)) return; b.disabled=true; await make({name:c.name,role:t.role,projects:t.projects,contracts:t.contracts||[],needLoc:!!t.needLoc,password:mkPw(),replaces:id}); }
       if(a==="log"){ const L=await S.user.codes.logins(); $("#cdLog").innerHTML=`<div class="mlist" style="margin-top:8px">${L.map(x=>`<div style="cursor:default"><span class="t">${esc(x.name||"")}<small>${esc(new Date(x.at).toLocaleString("en-IN"))}</small></span>${has(x.lat)?`<a href="https://www.google.com/maps?q=${num(x.lat)},${num(x.lng)}" target="_blank" rel="noopener">Google Maps</a>`:`<span class="faint">No location</span>`}</div>`).join("")||`<div class="muted">No sign-ins yet.</div>`}</div>`; }
@@ -773,21 +784,21 @@ $("#projBak").addEventListener("click", ()=>openBackup());
 $("#projNew").addEventListener("click", ()=>openProjectForm(null));
 
 /* ---------- phone: home screen, full menu, bottom bar ---------- */
-const MI={labour:'<path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 .8 3 3 3 6"/>',bills:'<path d="M3 7h18v10H3zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5M6 10v4M18 10v4"/>',payees:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-5h6v5"/>',report:'<path d="M12 3a9 9 0 109 9h-9zM15 3.500A9 9 0 0120.500 9H15z"/>',portfolio:'<path d="M3 7h7l2 2h9v11H3z"/>',sitemanual:'<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',site:'<path d="M5 4h14v16H5zM9 2v4M15 2v4M5 9h14M9 14l2 2 4-4"/>',msheet:'<path d="M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3"/>',rabill:'<path d="M6 3h9l4 4v14H6zM9 9h3M9 13h7M9 17h7M15 3v4h4"/>',menu:'<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>',boq:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',letters:'<path d="M3 6h18v12H3zM3 7l9 7 9-7"/>',expenses:'<path d="M7 5h10M7 9h10M7 5c8 0 8 8 0 8l8 7"/>',reports:'<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',tests:'<path d="M9 3h6M10 3v6l-5 10h14L14 9V3M8 14h8"/>',contract:'<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',progress:'<path d="M4 17l5-5 4 4 7-8M15 8h5v5"/>',subs:'<path d="M12 3l8 4v5c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V7zM9 12l2 2 4-4"/>',go:'<path d="M9 5l7 7-7 7"/>'};
+const MI={docs:'<path d="M7 3h8l4 4v14H7zM15 3v4h4M10 14l2 2 4-4"/>',labour:'<path d="M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 .8 3 3 3 6"/>',bills:'<path d="M3 7h18v10H3zM12 14.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5M6 10v4M18 10v4"/>',payees:'<path d="M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-5h6v5"/>',report:'<path d="M12 3a9 9 0 109 9h-9zM15 3.500A9 9 0 0120.500 9H15z"/>',portfolio:'<path d="M3 7h7l2 2h9v11H3z"/>',sitemanual:'<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',site:'<path d="M5 4h14v16H5zM9 2v4M15 2v4M5 9h14M9 14l2 2 4-4"/>',msheet:'<path d="M3 8h18v8H3zM7 8v4M11 8v3M15 8v4M19 8v3"/>',rabill:'<path d="M6 3h9l4 4v14H6zM9 9h3M9 13h7M9 17h7M15 3v4h4"/>',menu:'<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>',boq:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',letters:'<path d="M3 6h18v12H3zM3 7l9 7 9-7"/>',expenses:'<path d="M7 5h10M7 9h10M7 5c8 0 8 8 0 8l8 7"/>',reports:'<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',tests:'<path d="M9 3h6M10 3v6l-5 10h14L14 9V3M8 14h8"/>',contract:'<path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/>',progress:'<path d="M4 17l5-5 4 4 7-8M15 8h5v5"/>',subs:'<path d="M12 3l8 4v5c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V7zM9 12l2 2 4-4"/>',go:'<path d="M9 5l7 7-7 7"/>'};
 const mi=k=>`<svg class="mi" viewBox="0 0 24 24" aria-hidden="true">${MI[k]||MI.contract}</svg>`;
 const isPhone=()=>{ try{ return matchMedia("(max-width:640px)").matches; }catch{ return false; } };
 /* the contractor's own money is not for the department or the supervisor */
 const noMoney=()=>["eic","se","sup"].includes(role());
 const simpleUI=()=>{ try{ return role()!=="admin"; }catch{ return false; } };
 const mobView=()=>{ const h=location.hash.slice(1); return isPhone()||simpleUI()?(h===""||h==="home"?"home":h==="menu"?"menu":""):""; };
-const TILE={subs:["Approvals","मंजूरी"],site:["Daily entry","आज की एंट्री"],msheet:["Measurement","माप पत्रक"],rabill:["Bill & papers","बिल और दस्तावेज"],boq:["BOQ items","काम की मदें"],letters:["Letters & EOT","पत्र और EOT"],contract:["NIT & contract","टेंडर और अनुबंध"],tests:["Tests & registers","टेस्ट और रजिस्टर"],expenses:["Expenses","खर्च"],progress:["Progress","काम की प्रगति"],reports:["Reports","रिपोर्ट"],labour:["Labour","मजदूर हाजिरी"],bills:["Payments received","मिला भुगतान"],payees:["Vendors","विक्रेता"],sitemanual:["Site manual","साइट मैनुअल"],report:["Full dashboard","पूरा विवरण"],portfolio:["All works","सभी काम"],compliance:["Compliance","अनुपालन"]};
+const TILE={docs:["Documents","कागज और तारीख"],subs:["Approvals","मंजूरी"],site:["Daily entry","आज की एंट्री"],msheet:["Measurement","माप पत्रक"],rabill:["Bill & papers","बिल और दस्तावेज"],boq:["BOQ items","काम की मदें"],letters:["Letters & EOT","पत्र और EOT"],contract:["NIT & contract","टेंडर और अनुबंध"],tests:["Tests & registers","टेस्ट और रजिस्टर"],expenses:["Expenses","खर्च"],progress:["Progress","काम की प्रगति"],reports:["Reports","रिपोर्ट"],labour:["Labour","मजदूर हाजिरी"],bills:["Payments received","मिला भुगतान"],payees:["Vendors","विक्रेता"],sitemanual:["Site manual","साइट मैनुअल"],report:["Full dashboard","पूरा विवरण"],portfolio:["All works","सभी काम"],compliance:["Compliance","अनुपालन"]};
 /* each role's own home: [tiles, three bottom-bar tabs] */
-const HOME={admin:[["subs","rabill","msheet","site","letters","contract","boq","reports"],["subs","msheet","rabill"]],
-  eic:[["subs","msheet","rabill","tests","letters","progress","contract","boq"],["subs","msheet","rabill"]],
-  se:[["site","msheet","tests","progress","subs","sitemanual"],["site","msheet","tests"]],
-  sup:[["site","msheet","labour","tests","progress","subs"],["site","msheet","labour"]],
-  con:[["site","msheet","rabill","subs","tests","letters","labour","expenses","bills","payees"],["site","msheet","rabill"]],
-  acc:[["rabill","bills","expenses","payees","reports","letters"],["rabill","bills","expenses"]],
+const HOME={admin:[["subs","docs","rabill","msheet","site","letters","contract","boq","reports"],["subs","msheet","rabill"]],
+  eic:[["subs","docs","msheet","rabill","tests","letters","progress","contract","boq"],["subs","msheet","rabill"]],
+  se:[["site","msheet","tests","docs","progress","subs","sitemanual"],["site","msheet","tests"]],
+  sup:[["site","msheet","labour","docs","tests","progress","subs"],["site","msheet","labour"]],
+  con:[["site","msheet","rabill","docs","subs","tests","letters","labour","expenses","bills","payees"],["site","msheet","rabill"]],
+  acc:[["rabill","docs","bills","expenses","payees","reports","letters"],["rabill","bills","expenses"]],
   inv:[["report","reports","portfolio"],["report","reports"]]};
 const TAB_S={subs:"Approve",site:"Daily",msheet:"Measure",rabill:"Bill",expenses:"Expenses",bills:"Received",labour:"Labour",tests:"Tests",report:"Dashboard",reports:"Reports"};
 const homeOf=()=>HOME[role()]||HOME.admin, tileN=k=>k==="subs"&&!["admin","eic","se"].includes(role())?["Submissions","जमा दस्तावेज"]:k==="subs"&&role()!=="admin"?["Check papers","कागज की जांच"]:TILE[k]||[k,""], barN=k=>k==="subs"&&!canApprove()?(["eic","se"].includes(role())?"Check":"Submit"):TAB_S[k]||TILE[k][0];
@@ -824,6 +835,126 @@ async function updSend(){ const text=S.upd.txt, C=window.Capacitor; try{
 function renderBnav(){ try{ renderSend(); }catch{} const el=$("#bnav"); if(!el) return; const hv=mobView(), cur=hv||view(), L=[["home","Home"],...homeOf()[1].filter(k=>tabPerm(k)).map(k=>[k,barN(k)]),["menu","All"]];
   const on=L.some(([k])=>k===cur)?cur:"menu"; document.body.classList.toggle("mhome",!!hv);
   el.innerHTML=L.map(([k,l])=>`<a href="#${k}"${k===on?' aria-current="page"':""}>${mi(k)}${l}</a>`).join(""); }
+/* ---------- documents to be given: agreement, every bill, final bill (ZMC-06 NIT 26-27/06 checklist) ----------
+   Kept in site/<work>/docs. A starred document must be uploaded, or a date given for it, before a bill can be sent.
+   d: when it is due = [from, days] with from: loa | pg (working days) | start | done. m: 1 = must be given. z: only for ZMC. */
+const DOCL=[
+ ["a1","A",1,"Signed acceptance copy of LOA","Within 3 days of LOA","LOA para 18; ITB 12.1.2(2)",["loa",3]],
+ ["a2","A",1,"Performance Bank Guarantee, 5% (Annexure-I format)","Within 15 days of LOA (max. 30 days with late fee, on written request)","LOA para 3; ITB 12.1.3",["loa",15]],
+ ["a3","A",1,"SFMS cover of PBG (MT760 COV) and copy of SFMS message with original BG","With PBG","LOA para 3(IV); ITB 12.1.3(4)",["loa",15]],
+ ["a4","A",0,"Additional Performance Guarantee","Only if a sub-schedule is quoted more than 15% below","ITB 11.4.3"],
+ ["a5","A",1,"Details of engineers and supervision staff, with qualification","Within 15 days of LOA","LOA para 11(a); Sch. II Appx-I A(ii)",["loa",15]],
+ ["a6","A",1,"Labour licence under CLRA Act, 1970, or proof of applying","Within 15 days of LOA","LOA para 11(b); GCC 5.3.2",["loa",15]],
+ ["a7","A",1,"EPFO registration / PF code","Within 15 days of LOA","LOA para 11(c)",["loa",15]],
+ ["a8","A",1,"ESIC registration, or proof of applying","Within 15 days of LOA","LOA para 11(c)",["loa",15]],
+ ["a9","A",1,"BOCW registration with the State Labour Department","Within 15 days of LOA","LOA para 11(c); Vol-II Labour cl. 21",["loa",15]],
+ ["a10","A",1,"Proof of office address in the State (GST registration of that State)","At signing of contract","LOA para 3(VI); Annexure-A cl. 13",null,"z"],
+ ["a11","A",1,"Contract Agreement on Rs 100 non-judicial stamp paper, signed","Within 7 working days of PBG submission","LOA para 3(VI); ITB 12.1.4",["pg",7]],
+ ["a12","A",0,"Integrity Pact on non-judicial stamp paper","At agreement signing, if applicable","Vol-I Integrity Pact"],
+ ["a13","A",1,"Authority of signatory: authorisation / power of attorney","At agreement signing","ITB POA clause"],
+ ["a14","A",1,"Name of accredited representative(s) to take instructions","On acceptance of LOA","ITB 12.1.2(3)",["loa",3]],
+ ["a15","A",0,"Originals of bid documents for verification","Before agreement, if asked","ITB 12.1.6"],
+ ["a16","A",1,"Insurance: Workmen's Compensation / Employer's Liability; CAR policy for construction","Before commencing work; renewals as due","LOA para 10; GCC 21.1, 21.4"],
+ ["a17","A",1,"Registration on CWC BTS (vendor) and CMS portal","On entering into contract","LOA para 8; ITB 5.3.1"],
+ ["a18","A",1,"GST registration certificate and PAN copy","At agreement / first bill","ITB 5.1.5; GCC 17.1.3(d)"],
+ ["a19","A",1,"Return of commencement to Labour Inspector, Form VI-A (copy)","Within 15 days of commencement","CLRA Rule 25(2)(viii)",["start",15]],
+ ["a20","A",1,"Joint initial inspection of each complex with WHM, and building survey","Within 7 days of LOA","LOA para 19; Sch. II Appx-I A(i)",["loa",7],"z"],
+ ["a21","A",1,"Detailed estimates of quantities for each centre","Within 10 days of joint inspection","Sch. II Appx-I A(ii)–(iv)",["loa",17],"z"],
+ ["b1","B",1,"Invoice on letterhead as per Bill Proforma (Appendix T-XIX), in duplicate","By 7th of each month; within 60 days of service","GCC 17.1.1, 17.1.3(a)–(c)"],
+ ["b2","B",1,"EMB certified by Officer-in-charge","Every bill. No bill without EMB","GCC 17.1.3 note (c), (e)"],
+ ["b3","B",1,"Bill submitted through CWC online BTS (acknowledgement)","Every bill","GCC 17.1.3 note (d)"],
+ ["b4","B",1,"Paid challans of PF / ESI for the preceding month","Every RA bill","GCC 17.1.3(d); Vol-II Labour cl. 14"],
+ ["b5","B",1,"Register of labour deployed and muster roll for the month","Every RA bill","GCC 17.1.3(d)"],
+ ["b6","B",1,"Statutory registers signed: Forms XIII, XVI, XX, XXI, wages, advances, overtime, accidents","Every monthly bill","Vol-II Labour Laws para 3; CLRA Rules 75, 78"],
+ ["b7","B",1,"Theoretical consumption statement of cement, steel and bitumen (if used)","Every RA bill","GCC 17.1.3(d)"],
+ ["b8","B",1,"Purchase invoices of cement, paint, floor hardener, steel, bitumen","Every RA bill","GCC 17.1.3(d)"],
+ ["b9","B",1,"Test reports of mandatory items as per CWC Field Quality Plan","Every RA bill","GCC 17.1.3(d); Appendix T-XX"],
+ ["b10","B",1,"Certificate of employment of technical representative (Form-16 / CPF)","Every RA and final bill","Sch. II Appx-I B(xii)"],
+ ["b11","B",0,"Lower / nil TDS certificate (if any)","With bill, if applicable","GCC 17.1.3(d)"],
+ ["b12","B",1,"PAN copy","With bill","GCC 17.1.3(d)"],
+ ["b13","B",0,"WHM certificate for water and electricity, if supplied by CWC","With bill, if applicable","GCC 17.1.3 note (a), (b)"],
+ ["b14","B",0,"Proof of insurance premium and PF statement","Quarterly","Vol-II Labour Laws para 1"],
+ ["c1","C",1,"Final invoice confirming it is the final demand (no further claim)","Within 60 days of expiry / termination of contract","GCC 17.8.1"],
+ ["c2","C",1,"Completion Certificate issued by CWC","Before final bill","GCC 13.3"],
+ ["c4","C",1,"Proof of final ESI / EPF amount deposited","With final bill","Vol-II Labour cl. 14"],
+ ["c5","C",0,"Completion (as-built) drawings, 3 copies and soft copy (new construction only)","Within 30 days of completion","GCC 12.1.2",["done",30]],
+ ["c6","C",1,"Half-yearly return, Form XXIV (copy)","Within 30 days of close of half-year","CLRA Rule 82(1)"],
+ ["c7","C",1,"Return of completion to Labour Inspector, Form VI-A (copy)","Within 15 days of completion","CLRA Rule 25(2)(viii)",["done",15]],
+ ["c8","C",1,"PBG kept valid / extended with any extension","Before final payment","Agreement cl. 8; ITB 12.1.3"]];
+const DOC_STAGE={A:["Agreement","अनुबंध के कागज"],B:["With every bill","हर बिल के साथ"],C:["Final bill","अंतिम बिल"]}, DOC_CD={a1:["loa"],a2:["pbg"],a11:["agr"],a18:["gst"]};
+S.docs={}; S.dv={stage:"A",bill:"",ask:"",pend:false};
+const canDocs=()=>tabPerm("docs")==="w", docOffice=()=>["admin","eic","se"].includes(role())&&canDocs();
+const workDays=(d,n)=>{ while(n>0){ d=addDays(d,1); const w=new Date(d+"T00:00:00").getDay(); if(w&&w!==6) n--; } return d; };
+function docDue(x,c,p){ const r=x[6]; if(!r) return ""; const b={loa:c.loaDate,pg:c.pgDate,start:c.startActual||p.startDate,done:c.actualCompletion}[r[0]]; return b?(r[0]==="pg"?workDays(b,r[1]):addDays(b,r[1])):""; }
+/* one row per document of a stage: what is given, by whom, and what is still open */
+function docRows(p,stage,bill){ const c=mergeCT(p), R=S.docs[p.id]||{}, K=contractOf(p), cd=[...((K&&K.cdocs)||[]),...(p.cdocs||[])], t=todayISO(), z=isZct(c);
+  return DOCL.filter(x=>x[1]===stage&&(x[7]!=="z"||z)).map(x=>{ const id=x[0]+(bill?"_"+bill:""), r=R[id]||{}, files=[...(r.files||[]),...(!bill&&DOC_CD[x[0]]?cd.filter(f=>DOC_CD[x[0]].includes(f.type)).map(f=>({...f,cd:1})):[])], ret=!!(r.chk&&r.chk.st==="ret"), ok=files.length>0&&!ret, due=docDue(x,c,p), by=r.date||due;
+    return {id,k:x[0],n:x[3],t:x[4],ref:x[5],m:!!x[2]&&!r.na,na:!!r.na,files,ret,ok,chk:r.chk,date:r.date||"",dateBy:r.dateBy||"",due,by,open:!ok&&!r.na,late:!ok&&!r.na&&!!by&&by<t,hold:!ok&&!r.na&&!!x[2]&&(!r.date||r.date<t)}; }); }
+const docBillRows=(p,b)=>[...docRows(p,"B",b.id),...(b.kind==="Final"?docRows(p,"C"):[])];
+/* what keeps this bill from going to the office: starred, not uploaded and no date given */
+const docHold=(p,b)=>[...docRows(p,"A"),...docBillRows(p,b)].filter(r=>r.hold);
+/* reminders of one work: dates given by people, and contract dates that have come */
+function docDues(p){ const R=S.docs[p.id]||{}, t=todayISO(), soon=addDays(t,3), done=!!mergeCT(p).actualCompletion, A=[...docRows(p,"A"),...docRows(p,"C")], seen=new Set(A.map(r=>r.id)), o=[];
+  A.forEach(r=>{ if(r.open&&(r.date?r.date<=soon:r.m&&!done&&r.due&&r.due<=soon)) o.push(r); });
+  Object.entries(R).forEach(([id,r])=>{ if(seen.has(id)||!r.date||r.na||r.date>soon) return; const [k,b]=id.split("_"), x=DOCL.find(y=>y[0]===k), q=x&&docRows(p,x[1],b).find(y=>y.id===id); if(q&&q.open) o.push({...q,bill:b}); });
+  Object.entries(R).forEach(([id,r])=>{ if(r.chk&&r.chk.st==="ret"&&!o.some(y=>y.id===id)){ const [k,b]=id.split("_"), x=DOCL.find(y=>y[0]===k), q=x&&docRows(p,x[1],b).find(y=>y.id===id); if(q) o.push({...q,bill:b}); } });
+  return o.sort((a,b)=>(b.ret?1:0)-(a.ret?1:0)||(b.date?1:0)-(a.date?1:0)||String(a.by).localeCompare(String(b.by))); }
+const docWhen=r=>{ const t=todayISO(); if(r.ret) return `Returned${r.chk.note?": "+r.chk.note:""}`; if(!r.by) return ""; const d=daysBetween(t,r.by); return d===0?"Due today":d<0?`${-d} day${d===-1?"":"s"} late · was due ${fmtD(r.by)}`:`Due in ${d} day${d===1?"":"s"} · ${fmtD(r.by)}`; };
+function docCard(){ const p=proj(); if(!p||!tabPerm("docs")||role()==="acc") return ""; const L=docDues(p); if(!L.length) return "";
+  return `<div class="mh">Documents due · <span lang="hi">कागज देने हैं</span></div><div class="mlist">${L.slice(0,3).map(r=>`<button type="button" data-dgo="${esc(r.id)}"><span class="t" style="white-space:normal">${esc(r.n)}<small${r.late||r.ret?' style="color:var(--margin)"':""}>${esc(docWhen(r))}</small></span>${mi("go")}</button>`).join("")}${L.length>3?`<a href="#docs"><span class="t">All ${L.length} documents due</span>${mi("go")}</a>`:""}</div>`; }
+function docGo(id){ const [k,b]=id.split("_"), x=DOCL.find(y=>y[0]===k); S.dv={...S.dv,stage:x?x[1]:"A",bill:b||S.dv.bill,ask:"",pend:false}; location.hash="docs"; setTimeout(()=>document.getElementById("di_"+id)?.scrollIntoView({block:"center"}),350); }
+/* every login: the works it can open, with what is open in each */
+function workList(){ if(role()==="admin"||S.projects.length<2) return ""; return `<div class="mh">Your works (${S.projects.length}) · <span lang="hi">आपके काम</span></div><div class="mlist">${S.projects.map(x=>{ const n=tabPerm("docs")&&role()!=="acc"?docDues(x).length:0, cur=x.id===S.pid; return `<button type="button" data-mp="${esc(x.id)}"${cur?' aria-current="true"':""}><span class="t" style="white-space:normal${cur?";font-weight:600;color:var(--carbon)":""}">${esc(cleanName(x.name))}<small>${[x.location,cur?"Open now":"",n?`${n} document${n===1?"":"s"} due`:""].filter(Boolean).map(esc).join(" · ")}</small></span>${mi("go")}</button>`; }).join("")}</div>`; }
+const unsubDocs=new Map();
+function watchDocs(){ if(!S.db||!tabPerm("docs")) return; const ids=new Set(S.projects.map(p=>p.id)); for(const [id,u] of unsubDocs) if(!ids.has(id)){ try{ u(); }catch{} unsubDocs.delete(id); delete S.docs[id]; }
+  for(const id of ids) if(!unsubDocs.has(id)) unsubDocs.set(id,S.db.collection(`site/${id}/docs`).onSnapshot(s=>{ S.docs[id]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()])); render(); },()=>{})); }
+/* everything uploaded in this work by anyone, newest first */
+function docLog(){ const p=proj(), K=contractOf(p), N=Object.fromEntries((S.team||[]).map(t=>[t.id,t.name])), BN=Object.fromEntries((S.bills||[]).map(b=>[b.id,b.billNo])), o=[], put=(at,t,f,by,r)=>{ if(at) o.push({at:String(at),t,f,by:by||"",r:r||""}); };
+  Object.entries(S.docs[p.id]||{}).forEach(([id,r])=>{ const [k,b]=id.split("_"), x=DOCL.find(y=>y[0]===k); (r.files||[]).forEach(f=>put(f.at,(x?x[3]:id)+(b?" · "+(BN[b]||"bill"):""),f,f.byName||N[f.by],f.role)); });
+  [...((K&&K.cdocs)||[]),...(p.cdocs||[])].forEach(f=>put(f.at,(CDOC_TYPES.find(y=>y[0]===f.type)||[,"Contract document"])[1],f,N[f.by],""));
+  (S.subs||[]).filter(s=>s.status!=="draft").forEach(s=>(s.files||[]).forEach(f=>put(f.at,s.title||"Submission",f,N[f.by]||N[s.by],s.byRole)));
+  (S.progress||[]).forEach(d=>{ const n=(d.photos||[]).length; if(n) put(d.id,`${n} site photo${n===1?"":"s"} · daily entry`,null,d.byName||N[d.by],""); });
+  return o.sort((a,b)=>b.at.localeCompare(a.at)); }
+function dvItem(r,i){ const ed=canDocs(), of=docOffice(), st=r.na?["Not needed","info"]:r.ret?["Returned","bad"]:r.ok?(r.chk&&r.chk.st==="ok"?["Checked OK","ok"]:["Given","ok"]):r.date?[r.late?"Date passed":"Date given",r.late?"bad":"warn"]:r.late?["Late","bad"]:[r.m?"To give":"If needed",r.m?"warn":"info"];
+  return `<div class="di" id="di_${esc(r.id)}"><div class="dih"><b>${i+1}. ${esc(r.n)}${r.m?` <span class="star" title="Must be given" aria-label="must be given">*</span>`:""}</b><span class="pill ${st[1]}">${st[0]}</span></div>
+   <div class="faint" style="font-size:13px">${esc(r.t)} · ${esc(r.ref)}</div>
+   ${r.open&&r.by||r.ret?`<div style="font-size:14px;font-weight:600;${r.late||r.ret?"color:var(--margin)":""}">${esc(docWhen(r))}${r.date&&r.dateBy?` <span class="faint" style="font-weight:400">(date given by ${esc(r.dateBy)})</span>`:""}</div>`:""}
+   ${r.files.map(f=>`<div class="dif"><a href="${esc(cdocUrl(f))}" target="_blank" rel="noopener">${esc(f.name||"file")}</a><span class="faint">${fmtD(String(f.at||"").slice(0,10))}${f.byName?" · "+esc(f.byName):""}${f.cd?" · from NIT & contract":""}</span>${ed&&!f.cd&&(of||f.by===S.me)&&!(r.chk&&r.chk.st==="ok")?`<button class="btn sm ghost" type="button" data-dx="rm" data-id="${esc(r.id)}" data-f="${esc(f.id)}" aria-label="Remove ${esc(f.name||"file")}">Remove</button>`:""}</div>`).join("")}
+   ${ed&&!r.na?`<div class="dia">${S.assets?`<label class="btn sm${r.open?" pri":""}">${r.files.length?"Add file":"Upload"}<input type="file" accept="application/pdf,image/*" multiple hidden data-dup="${esc(r.id)}"></label>`:""}${r.open?`<button class="btn sm" type="button" data-dx="ask" data-id="${esc(r.id)}">${r.date?"Change date":"Need time"}</button>`:""}${of&&r.files.length&&!(r.chk&&r.chk.st==="ok")?`<button class="btn sm" type="button" data-dx="ok" data-id="${esc(r.id)}">Checked OK</button>`:""}${of&&r.files.length&&!r.ret?`<button class="btn sm" type="button" data-dx="ret" data-id="${esc(r.id)}">Return</button>`:""}${of&&!r.files.length?`<button class="btn sm ghost" type="button" data-dx="na" data-id="${esc(r.id)}">Not needed</button>`:""}</div>`:""}
+   ${r.na&&of?`<div class="dia"><button class="btn sm" type="button" data-dx="unna" data-id="${esc(r.id)}">Ask for it again</button></div>`:""}
+   ${S.dv.ask===r.id?`<div class="dia"><label class="f" style="flex:1 1 160px">I will give it on<input type="date" id="dx_date" min="${todayISO()}" value="${esc(r.date>=todayISO()?r.date:"")}"></label><button class="btn pri" type="button" data-dx="date" data-id="${esc(r.id)}" style="align-self:end">Save date</button></div>`:""}
+   ${S.dv.ask==="ret:"+r.id?`<div class="dia"><label class="f" style="flex:1 1 200px">What is wrong<input id="dx_note"></label><button class="btn pri" type="button" data-dx="retgo" data-id="${esc(r.id)}" style="align-self:end">Return it</button></div>`:""}</div>`; }
+function vDocs(v){ const p=proj(), V=S.dv, B=kindBills(), bill=B.find(b=>b.id===V.bill)||B[B.length-1]||null; if(V.stage==="C"||V.stage==="A") V.bill=bill?bill.id:"";
+  const rows=V.stage==="L"?[]:V.stage==="B"?(bill?docRows(p,"B",bill.id):[]):docRows(p,V.stage), ms=rows.filter(r=>r.m), got=ms.filter(r=>r.ok).length, show=V.pend?rows.filter(r=>r.open):rows, L=V.stage==="L"?docLog():[], zmc=isZct(CT());
+  const tab=(k,l,h)=>`<button class="btn${V.stage===k?" pri":""}" type="button" data-ds="${k}" aria-pressed="${V.stage===k}">${l}</button>`;
+  v.innerHTML=`<div class="vhead"><div><h2>Documents</h2><div class="muted" lang="hi" style="font-size:14px">अनुबंध और बिल के कागज</div></div><div class="acts"><button class="btn" type="button" data-dx="xls">Excel checklist</button></div></div>
+  <div class="dst">${tab("A","Agreement")}${tab("B","Bills")}${tab("C","Final bill")}${tab("L","Date-wise record")}</div>
+  ${V.stage==="B"&&bill?`<label class="f">Bill<select id="dx_bill">${B.map(b=>`<option value="${esc(b.id)}"${b.id===bill.id?" selected":""}>${esc(b.billNo||b.kind)}${b.to?" · up to "+fmtD(b.to):""}</option>`).join("")}</select></label>`:""}
+  ${V.stage==="L"?`<div class="mlist">${L.map(x=>`<div style="cursor:default;align-items:flex-start"><span class="t" style="white-space:normal">${esc(x.t)}<small>${[fmtD(x.at.slice(0,10)),x.by,x.r?ROLE_NAME[x.r]||"":""].filter(Boolean).map(esc).join(" · ")}</small></span>${x.f?`<a class="btn sm" href="${esc(cdocUrl(x.f))}" target="_blank" rel="noopener">Open</a>`:""}</div>`).join("")||`<div class="muted" style="cursor:default">Nothing uploaded yet. Every document uploaded by anyone shows here with its date and name.</div>`}</div>`
+  :V.stage==="B"&&!bill?`<div class="panel"><p style="margin:0">Make the bill first in <a href="#rabill">Bill & papers</a>. Its documents are then listed here.</p></div>`
+  :`<div class="panel" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-weight:600">${got} of ${ms.length} starred documents given</b><label style="display:flex;gap:7px;align-items:center;font-size:14px;flex:none;white-space:nowrap"><input type="checkbox" id="dx_pend"${V.pend?" checked":""}>Only open</label></div>
+    <p class="muted" style="margin:0;font-size:14px"><span class="star">*</span> must be given. If you need time, press Need time and give a date; the app reminds you on that day. A bill can be sent only when each starred document is uploaded or has a date.</p>${zmc?"":`<p class="faint" style="margin:0;font-size:13px">Clause numbers are from the ZMC NIT 26-27/06. Check them against the NIT of this work.</p>`}</div>
+   ${(()=>{ const O=rows.filter(r=>r.m&&r.open&&(!r.date||r.date<todayISO())); return canDocs()&&O.length>1?(V.ask==="all"?`<div class="panel dia"><label class="f" style="flex:1 1 180px">All ${O.length} open starred documents will be given on<input type="date" id="dx_date" min="${todayISO()}"></label><button class="btn pri" type="button" data-dx="dateall" style="align-self:end">Save date</button></div>`:`<button class="btn" type="button" data-dx="ask" data-id="all" style="justify-content:center">Give one date for all ${O.length} open documents</button>`):""; })()}
+   <div class="mlist dil">${show.map(r=>dvItem(r,rows.indexOf(r))).join("")||`<div class="muted" style="cursor:default">Nothing open here.</div>`}</div>`}`;
+  const ref=id=>S.db.doc(`site/${S.pid}/docs/${id}`), rec=id=>({...((S.docs[S.pid]||{})[id]||{})}), put=async(id,d)=>{ const o=docOffice()?d:(({chk,na,...x})=>x)(d); await ref(id).set(o); };
+  v.onclick=async ev=>{ const s=ev.target.closest("[data-ds]"); if(s){ S.dv={...V,stage:s.dataset.ds,ask:""}; render(); return; } const b=ev.target.closest("[data-dx]"); if(!b) return; const a=b.dataset.dx, id=b.dataset.id, now=new Date().toISOString(), who=S.myName||ROLE_NAME[role()]||"";
+    try{ if(a==="xls") return docXlsx(); if(a==="ask"||a==="ret"){ const q=(a==="ret"?"ret:":"")+id; V.ask=V.ask===q?"":q; render(); $(a==="ret"?"#dx_note":"#dx_date")?.focus(); return; }
+      const r=rec(id);
+      if(a==="date"){ const d=$("#dx_date").value; if(!d||d<todayISO()){ toast("Choose today or a later date."); return; } V.ask=""; await put(id,{...r,date:d,dateBy:who,dateAt:now,dates:[...(r.dates||[]),{d,by:who,at:now}]}); toast(`Date saved. The app will remind on ${fmtD(d)}.`); return; }
+      if(a==="dateall"){ const d=$("#dx_date").value; if(!d||d<todayISO()){ toast("Choose today or a later date."); return; } b.disabled=true; V.ask=""; const O=rows.filter(r=>r.m&&r.open&&(!r.date||r.date<todayISO())); for(const q of O){ const x=rec(q.id); await put(q.id,{...x,date:d,dateBy:who,dateAt:now,dates:[...(x.dates||[]),{d,by:who,at:now}]}); } toast(`Date saved for ${O.length} documents`); render(); return; }
+      if(a==="rm"){ if(!confirm("Remove this file?")) return; const fs=(r.files||[]).filter(f=>f.id!==b.dataset.f); await put(id,{...r,files:fs}); if(docOffice()&&S.assets) S.assets.delete(b.dataset.f).catch(()=>{}); toast("File removed"); return; }
+      if(!docOffice()) return;
+      if(a==="ok"){ await put(id,{...r,chk:{st:"ok",by:who,at:now}}); toast("Marked as checked"); }
+      if(a==="retgo"){ const n=$("#dx_note").value.trim(); if(!n){ toast("Write what is wrong."); return; } V.ask=""; await put(id,{...r,chk:{st:"ret",note:n,by:who,at:now}}); toast("Returned"); }
+      if(a==="na"){ await put(id,{...r,na:true}); toast("Marked as not needed"); }
+      if(a==="unna"){ const {na,...x}=r; await put(id,x); } }catch(e){ toast(saveErr(e)); } };
+  v.onchange=async ev=>{ const t=ev.target; if(t.id==="dx_bill"){ V.bill=t.value; render(); return; } if(t.id==="dx_pend"){ V.pend=t.checked; render(); return; } if(!t.dataset.dup) return;
+    const id=t.dataset.dup, pid=S.pid, fs=[...t.files]; if(!fs.length) return; toast(`Uploading ${fs.length} file${fs.length===1?"":"s"}…`); const add=[];
+    for(const f of fs){ try{ const bl=/^image\//.test(f.type)?await shrinkImg(f):f, r=await S.assets.upload(bl); add.push({id:r.id,url:r.url,name:f.name,at:new Date().toISOString(),by:S.me||"",byName:S.myName||"",role:role()}); }catch(e){ toast(`Couldn't upload ${f.name}. PDF or photo up to 20 MB.`); } }
+    if(!add.length) return; try{ const r={...((S.docs[pid]||{})[id]||{})}, {chk,...x}=r, o={...x,files:[...(r.files||[]),...add]}; if(!docOffice()) delete o.na; await S.db.doc(`site/${pid}/docs/${id}`).set(o); toast(`${add.length} file${add.length===1?"":"s"} uploaded`); }catch(e){ toast(saveErr(e)); } }; }
+async function docXlsx(){ if(!S.downloads){ toast("Downloads aren't available in this view."); return; } const p=proj(), c=CT(), tbl=R=>TB([["S.No","Document","Timeline","NIT / contract reference","Status","Received on","Remarks"]],R.map((r,i)=>[i+1,r.n+(r.m?" *":""),r.t+(r.due?` – by ${fmtD(r.due)}`:""),r.ref,r.na?"Not applicable":r.ok?"Received":"Pending",r.ok&&r.files[0]?fmtD(String(r.files[0].at||"").slice(0,10)):"",[r.chk&&r.chk.st==="ok"?"Checked by "+r.chk.by:"",r.ret?docWhen(r):"",r.open&&r.date?`To be given on ${fmtD(r.date)}`:""].filter(Boolean).join("; ")]));
+  const head=KV([["Name of work",p.name||""],["Name of agency",c.cName||""],["LOA",[c.loaNo,fmtD(c.loaDate)].filter(Boolean).join(" dated ")]]), D=[{title:"Agreement",landscape:true,blocks:[H("Documents before / at signing of agreement",{center:true}),head,tbl(docRows(p,"A"))]},...kindBills().map(b=>({title:String(b.billNo||"Bill").slice(0,28),landscape:true,blocks:[H(`Documents with ${b.billNo||"bill"}`,{center:true}),head,tbl(docRows(p,"B",b.id))]})),{title:"Final bill",landscape:true,blocks:[H("Additional documents with final bill",{center:true}),head,tbl(docRows(p,"C"))]}];
+  try{ await S.downloads.save({filename:`${(p.name||"Work").replace(/[^\w\- ]+/g,"").trim().slice(0,50)} - Documents checklist.xlsx`,data:await packXlsx(D)}); toast("File saved"); }catch(e){ if(!(e&&e.code==="declined")) toast("Couldn't prepare the file."); } }
 const cleanName=n=>String(n||"Untitled project").replace(/^TEST RUN — /,"");
 function vHome(v){ const p=proj(), c=CT(), cv=num(p.contractValue), done=(S.bills||[]).reduce((m,b)=>Math.max(m,num(b.gross)),0), pc=cv?Math.min(100,Math.round(done/cv*100)):0, due=c.eotUpto||p.dueDate, left=due?daysBetween(todayISO(),due):null;
   const fin=!!c.actualCompletion&&c.actualCompletion<=todayISO(), n=S.pid?subPendingFor():0, oth=S.projects.filter(x=>x.id!==p.id).slice(-4).reverse();
@@ -832,12 +963,14 @@ function vHome(v){ const p=proj(), c=CT(), cv=num(p.contractValue), done=(S.bill
     ${!money?`<div class="bar"><i style="width:${pg}%"></i></div><div class="r"><span>Work done <b>${pg}%</b></span></div>`:cv?`<div class="bar"><i style="width:${pc}%"></i></div><div class="r"><span>Billed <b>${inr0(done)}</b></span><span>of <b>${inr0(cv)}</b></span></div>`:""}
     ${due?`<div class="s">${fin?"Completed "+fmtD(c.actualCompletion):left>=0?`${left} days left · due ${fmtD(due)}`:`${-left} days past due date ${fmtD(due)}`}</div>`:""}</div>`}
   ${n?`<div class="mlist"><a href="#subs"><span class="t">${propose()?`${n} to send or correct<small>मंजूरी के लिए भेजें</small>`:role()==="admin"?`${n} waiting for your decision<small>आपके निर्णय के लिए लंबित</small>`:`${n} waiting for your check<small>आपकी जांच के लिए लंबित</small>`}</span>${mi("go")}</a></div>`:""}
+  ${workList()}
+  ${docCard()}
   ${bkCard()}
   ${updCard()}
   ${(()=>{ if(!canApprove()) return ""; const W=S.projects.filter(x=>x.id!==p.id&&waitOf(x.id)); return W.length?`<div class="mh">Other works waiting for you</div><div class="mlist">${W.map(x=>`<button type="button" data-mp="${esc(x.id)}" data-go="subs"><span class="t">${esc(cleanName(x.name))}<small>${waitOf(x.id)} to approve</small></span>${mi("go")}</button>`).join("")}</div>`:""; })()}
   <div class="tiles">${homeOf()[0].filter(k=>tabPerm(k)).map(k=>{ const [l,h]=tileN(k); return `<a href="#${k}">${mi(k)}<div><b>${l}</b><span lang="hi">${h}</span></div></a>`; }).join("")}</div>
-  ${oth.length?`<div class="mh">Other works</div><div class="mlist">${oth.map(x=>`<button type="button" data-mp="${esc(x.id)}"><span class="t">${esc(cleanName(x.name))}<small>${esc(x.location||"")}</small></span>${mi("go")}</button>`).join("")}${tabPerm("portfolio")?`<a href="#portfolio"><span class="t">All ${S.projects.length} works</span>${mi("go")}</a>`:""}</div>`:""}`;
-  v.onclick=e=>{ const u=e.target.closest("[data-upd]"); if(u){ u.dataset.upd==="send"?updSend():updLoad(u.dataset.upd); return; } const k=e.target.closest("[data-bknow]"); if(k){ k.disabled=true; doBackup(true).finally(()=>{ k.disabled=false; }); return; } const b=e.target.closest("[data-mp]"); if(b){ selectProject(b.dataset.mp); if(b.dataset.go) location.hash=b.dataset.go; scrollTo(0,0); } }; }
+  ${oth.length&&role()==="admin"?`<div class="mh">Other works</div><div class="mlist">${oth.map(x=>`<button type="button" data-mp="${esc(x.id)}"><span class="t">${esc(cleanName(x.name))}<small>${esc(x.location||"")}</small></span>${mi("go")}</button>`).join("")}${tabPerm("portfolio")?`<a href="#portfolio"><span class="t">All ${S.projects.length} works</span>${mi("go")}</a>`:""}</div>`:""}`;
+  v.onclick=e=>{ const g=e.target.closest("[data-dgo]"); if(g) return docGo(g.dataset.dgo); const u=e.target.closest("[data-upd]"); if(u){ u.dataset.upd==="send"?updSend():updLoad(u.dataset.upd); return; } const k=e.target.closest("[data-bknow]"); if(k){ k.disabled=true; doBackup(true).finally(()=>{ k.disabled=false; }); return; } const b=e.target.closest("[data-mp]"); if(b){ selectProject(b.dataset.mp); if(b.dataset.go) location.hash=b.dataset.go; scrollTo(0,0); } }; }
 function vMenu(v){ const ML=Object.fromEntries(TABS), ad=realRole()==="admin";
   const act=[canCreateProject()&&S.db?["projNew","New work"]:0,S.pid&&["admin","eic"].includes(role())?["projEdit","Work settings"]:0,realRole()==="admin"?["projBak","Backup and restore"]:0,document.querySelector(".slb-acc")?["acc","Account"]:0,ad&&!S.viewAs&&(S.allProjects||[]).some(isTestWork)?["test",showTest()?"Hide test works":"Show test works"]:0].filter(Boolean);
   v.innerHTML=`<form id="mSearch" role="search"><input id="mQ" type="search" placeholder="Search documents and records" aria-label="Search documents and records" style="width:100%"></form>
@@ -860,15 +993,15 @@ function render(){
   if(k==="guide"||k==="search"){ v.onclick=null; v.onchange=null; (k==="guide"?vGuide:vSearch)(v); return; }
   if(!S.db && S.ready){ v.innerHTML = `<div class="panel empty"><h2>Your ledger can't open here</h2><p>Saved projects load only when this page is open in Claude while you're signed in. Open it from your Claude artifacts to see and record expenses.</p></div>`; return; }
   if(!S.loadedProjects){ v.innerHTML = `<div class="panel empty"><h2>Opening your project ledger…</h2><p>Projects, expense entries and RA bills appear here once they load.</p></div>`; return; }
-  if(!S.projects.length){ const ad=canCreateProject(); v.innerHTML = `<div class="hcard"><h2>${ad?"Welcome to Site Ledger":"No work given to you yet"}</h2><div class="s">${ad?"अपना पहला काम जोड़ें":"ऑफिस से संपर्क करें"}</div></div>${ad?`<div class="mlist start">
+  if(!S.projects.length){ const ad=canCreateProject(); v.innerHTML = `<div class="hcard"><h2>${ad?"Welcome to Project Management 7/11":"No work given to you yet"}</h2><div class="s">${ad?"अपना पहला काम जोड़ें":"ऑफिस से संपर्क करें"}</div></div>${ad?`<div class="mlist start">
     <button type="button" data-act="newproj"><span class="t">Add new work<small>नया काम जोड़ें</small></span>${mi("go")}</button>
     <button type="button" onclick="document.getElementById('projBak').click()"><span class="t">Bring old works from backup<small>पुराना डेटा लाएं</small></span>${mi("go")}</button>
     <a href="#guide"><span class="t">How to use<small>ऐप कैसे चलाएं</small></span>${mi("go")}</a></div>`:`<div class="panel"><p style="margin:0">Your login is working. Ask the office to add your work, then open the app again.</p></div>`}`; return; }
   v.onclick=null; v.onchange=null; v.oninput=null;
   if(!proj()&&k!=="portfolio"){ v.innerHTML=`<div class="panel empty"><h2>Opening the project…</h2></div>`; return; }
-  ({budget:vBudget,contract:vContract,msheet:vMsheet,report:vReport,reports:vReports,overview:vOverview,expenses:vExpenses,bills:vBills,payees:vPayees,checks:vChecks,assistant:vAssistant,portfolio:vPortfolio,boq:vBoq,sitemanual:vSiteManual,team:vTeam,subs:vSubs,materials:vMaterials,library:vLibrary,progress:vProgress,rabill:vRabill,comm:vComm,labour:vLabour,refs:vRefs,site:vSite,cost:vCost,letters:vLetters,guide:vGuide,compliance:vCompliance,tests:vTests,search:vSearch})[k](v);
+  ({docs:vDocs,budget:vBudget,contract:vContract,msheet:vMsheet,report:vReport,reports:vReports,overview:vOverview,expenses:vExpenses,bills:vBills,payees:vPayees,checks:vChecks,assistant:vAssistant,portfolio:vPortfolio,boq:vBoq,sitemanual:vSiteManual,team:vTeam,subs:vSubs,materials:vMaterials,library:vLibrary,progress:vProgress,rabill:vRabill,comm:vComm,labour:vLabour,refs:vRefs,site:vSite,cost:vCost,letters:vLetters,guide:vGuide,compliance:vCompliance,tests:vTests,search:vSearch})[k](v);
   try{ ensureLh(); if(k==="rabill"){ const h=billCondBox(); if(h) v.insertAdjacentHTML("afterbegin",h); } if(k==="progress"||k==="site"){ const h=schedBox(); if(h) v.insertAdjacentHTML("afterbegin",h); } }catch{}
-  try{ if(proj()&&["admin","con","acc","inv"].includes(role())&&!["report","portfolio","team","guide","search","refs","library"].includes(k)){ const h=fundBox(k==="expenses"||k==="payees"||k==="overview"?"strip":"alert"); if(h) v.insertAdjacentHTML("afterbegin",h); } }catch{}
+  try{ if(proj()&&["admin","con","acc","inv"].includes(role())&&!["docs","subs","report","portfolio","team","guide","search","refs","library"].includes(k)){ const h=fundBox(k==="expenses"||k==="payees"||k==="overview"?"strip":"alert"); if(h) v.insertAdjacentHTML("afterbegin",h); } }catch{}
 }
 
 /* ---------- Module 0: NIT / ZMC contract — one NIT, many work orders (centres), contract finance ---------- */
@@ -1317,7 +1450,7 @@ function barChart(data){
   const W=560,H=190,pl=46,pr=8,pt=18,pb=26, max=Math.max(...data.map(d=>d.v))||1;
   const step=niceStep(max/4), top=Math.ceil(max/step)*step, ih=H-pt-pb, iw=W-pl-pr, bw=Math.min(46, iw/data.length*0.62);
   let g=""; for(let t=0;t<=top+1e-6;t+=step){ const y=pt+ih-(t/top)*ih; g+=`<line class="grid" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+3}" text-anchor="end">${t>=1e5?(t/1e5).toFixed(t%1e5?1:0)+"L":t>=1e3?(t/1e3)+"k":t}</text>`; }
-  const bars=data.map((d,i)=>{ const cx=pl+iw*(i+.5)/data.length, h=d.v/top*ih, y=pt+ih-h; return `<rect class="bar${i===data.length-1?" last":""}" x="${cx-bw/2}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="2"><title>${d.l}: ${inr0(d.v)}</title></rect><text class="val" x="${cx}" y="${y-5}" text-anchor="middle">${d.v>=1e5?(d.v/1e5).toFixed(1)+"L":Math.round(d.v/1e3)+"k"}</text><text x="${cx}" y="${H-8}" text-anchor="middle">${d.l}</text>`; }).join("");
+  const bars=data.map((d,i)=>{ const cx=pl+iw*(i+.5)/data.length, h=d.v/top*ih, y=pt+ih-h; return `<rect class="bar${i===data.length-1?" last":""}" x="${cx-bw/2}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="2"><meta name="robots" content="noindex"><title>${d.l}: ${inr0(d.v)}</title></rect><text class="val" x="${cx}" y="${y-5}" text-anchor="middle">${d.v>=1e5?(d.v/1e5).toFixed(1)+"L":Math.round(d.v/1e3)+"k"}</text><text x="${cx}" y="${H-8}" text-anchor="middle">${d.l}</text>`; }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly spend">${g}${bars}</svg>`;
 }
 function niceStep(x){ const p=Math.pow(10,Math.floor(Math.log10(x||1))), n=x/p; return (n<=1?1:n<=2?2:n<=5?5:10)*p; }
@@ -1582,7 +1715,7 @@ function xlGst(wb,per){ const R=gstRows(per), M=gstMonths(per); xlSheet(wb,"GST 
 function xlExp(wb,per){ const R=expRep(per), T=R.T, cols=h=>[[h,34,""],["Entries",10,"n","0"],["Without GST ₹",16,"n"],["GST ₹",14,"n"],["Total ₹",16,"n"],["Paid ₹",16,"n"],["To pay ₹",16,"n"]], f=z=>[z.n,r2(z.tx),r2(z.g),r=>({formula:`C${r}+D${r}`}),r=>({formula:`E${r}-G${r}`}),r2(z.u)], S1=[1,2,3,4,5,6], st=settle(), gm=groupMap(proj(),S.expenses);
   xlSheet(wb,"Expense by head","Expense report — by head",vaKv(per),cols("Head"),R.groups.flatMap(g=>[{bold:1,c:[g.k,...f(g)]},...g.heads.map(z=>["   "+z.k,...f(z)])]),{sum:S1,bold:1}); xlSheet(wb,"Expense by vendor","Expense report — by vendor",vaKv(per),cols("Vendor"),R.vendors.map(z=>[z.name,...f(z)]),{sum:S1}); xlSheet(wb,"Expense by month","Expense report — by month",vaKv(per),cols("Month"),R.months.map(z=>[monLabel(z.k),...f(z)]),{sum:S1});
   xlSheet(wb,"All entries","Expense entries",vaKv(per),[["Date",12,"d"],["Group",20,""],["Head",20,""],["Description",38,""],["Vendor",28,""],["Invoice no.",15,""],["Mode",14,""],["UTR / ref.",20,""],["Without GST ₹",15,"n"],["GST ₹",13,"n"],["Total ₹",15,"n"],["To pay ₹",14,"n"]],R.E.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>[e.date,gm[e.category]||"Other",e.category||"",e.desc||"",e.payee||"",e.invNo||"",e.mode||"",String(e.txnId||""),r2(num(e.amount)-num(e.gst)),num(e.gst)||"",r=>({formula:`I${r}+J${r}`}),isCr(e)?num(st.out[e.id])||"":""]),{sum:[8,9,10,11]}); }
-async function saveX(fn,name){ const X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Site Ledger"; wb.calcProperties={fullCalcOnLoad:true}; fn(wb); await S.downloads.save({filename:name+".xlsx",data:new Blob([await wb.xlsx.writeBuffer()])}); }
+async function saveX(fn,name){ const X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true}; fn(wb); await S.downloads.save({filename:name+".xlsx",data:new Blob([await wb.xlsx.writeBuffer()])}); }
 async function vaSave(w,kind,btn){ if(!S.downloads){ toast("Downloads aren't available in this view."); return; } const A=vaState(), per=vaPer(), x=vendorBook().find(b=>b.key===A.key), old=btn?.textContent, cl=s=>String(s).replace(/[^\p{L}\p{M}\p{N}\- ]+/gu," ").replace(/\s+/g," ").trim().slice(0,40), nm=`${cl((proj()||{}).name||"Work")} - ${({ledger:"Ledger "+cl(x?.name||""),voucher:"Payment voucher "+(A.after?.vno||""),payables:"Vendor balances",gst:"GST input register",exp:"Expense report"})[w]}`;
   if(btn){ btn.disabled=true; btn.textContent="Preparing…"; }
   try{ if(kind==="xlsx") await saveX(wb=>{ if(w==="ledger") xlLedger(wb,x,per); if(w==="payables") xlPayables(wb).slice(0,150).forEach(b=>xlLedger(wb,b,{label:"Whole work (up to date)"})); if(w==="gst") xlGst(wb,per); if(w==="exp") xlExp(wb,per); },nm);
@@ -1733,7 +1866,7 @@ const shOf=i=>parseInt(String(i.dsrNo),10)||0;
 function perUnit(li,L){ const R={}; expandMats(li,L).forEach(m=>{ const k=matKey(m), c=convOf(proj()||{},{key:k,name:m.name,unit:m.unit}), r=R[k]||(R[k]={name:matName(m.name),pu:c.pu,q:0,rate:num(m.rate)/c.f,chk:false}); r.q+=m.qty*c.f; r.chk=r.chk||!!m.unverified; }); return Object.values(R).filter(r=>Math.abs(r.q)>1e-9); }
 function libPick(){ const q=(S.libQ||"").toLowerCase().trim(), ex=normNo(q), all=libAll().filter(i=>!/^SAR/.test(i.dsrNo)); return {all,list:all.filter(i=>(!S.libSh||shOf(i)===+S.libSh)&&(!q||normNo(i.dsrNo).startsWith(ex)||[i.desc,...(i.materials||[]).map(m=>m.name)].join(" ").toLowerCase().includes(q))).sort((a,b)=>natCmp(a.dsrNo,b.dsrNo))}; }
 async function libXlsx(btn){ if(!S.downloads){ toast("Downloads aren't available in this view."); return; } const old=btn.textContent; btn.disabled=true; btn.textContent="Preparing…"; await new Promise(r=>setTimeout(r,60));
-  try{ const {all,list}=libPick(), X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Site Ledger"; wb.calcProperties={fullCalcOnLoad:true}; xlDar(wb,list,list.length===all.length?"All items of DAR 2023":[S.libSh&&`SH ${S.libSh} ${SHN[S.libSh]||""}`,S.libQ&&`search: ${S.libQ}`].filter(Boolean).join(", "));
+  try{ const {all,list}=libPick(), X=await loadExcelJS(), wb=new X.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true}; xlDar(wb,list,list.length===all.length?"All items of DAR 2023":[S.libSh&&`SH ${S.libSh} ${SHN[S.libSh]||""}`,S.libQ&&`search: ${S.libQ}`].filter(Boolean).join(", "));
     await S.downloads.save({filename:`DAR 2023 material statement${list.length===all.length?"":" - "+String(S.libSh?"SH "+S.libSh:S.libQ).replace(/[^\w\- ]+/g," ").trim().slice(0,30)}.xlsx`,data:new Blob([await wb.xlsx.writeBuffer()])}); toast("Excel saved"); }
   catch(err){ if(!(err&&err.code==="declined")) toast("Couldn't prepare the sheet."); } btn.disabled=false; btn.textContent=old; }
 function vLibrary(v){ const {all,list}=libPick(), LI=libIndex(), used=new Set(S.boq.map(b=>normNo(darNoOf(b)))), N=S.libN||100, L=list.slice(0,N), Q=num(S.libQty)||1, shs=[...new Set(all.map(shOf))].filter(Boolean).sort((a,b)=>a-b);
@@ -2503,8 +2636,8 @@ function ganttSVG(L,B,pj){ const P=B.filter(b=>b.planStart&&b.planEnd).map(b=>{ 
   const t=todayISO(), tx=t>=s&&t<=f?`<line x1="${x(t)}" x2="${x(t)}" y1="${top-6}" y2="${H-20}" stroke="#C00000" stroke-dasharray="4 3"/><text x="${x(t)+3}" y="${H-8}" font-size="10" fill="#C00000">today</text>`:"";
   const CP=cpm(B,s,f);
   const rows=P.map((m,i)=>{ const y=top+i*rh, X1=x(m.b.planStart), X2=x(addDays(m.b.planEnd,1)), r=CP.R[m.b.id]||{}, cr=CP.crit.includes(m.b.id); const lab=`${cr?"★ ":""}${m.b.sno||""} ${m.b.dsrNo||""} ${String(m.b.desc||"").replace(/\[[^\]]*\]\s*/,"").slice(0,40)}`;
-    const base=m.b.planStart0&&(m.b.planStart0!==m.b.planStart||m.b.planEnd0!==m.b.planEnd)?`<rect x="${x(m.b.planStart0)}" y="${y+rh-5}" width="${Math.max(2,x(addDays(m.b.planEnd0,1))-x(m.b.planStart0))}" height="2.5" fill="var(--ink-3)" opacity=".7"><title>Baseline ${fmtD(m.b.planStart0)} – ${fmtD(m.b.planEnd0)}</title></rect>`:"";
-    return `<text x="4" y="${y+12}" font-size="10.5" fill="${cr?"#C00000":"var(--ink)"}" font-weight="${cr?"600":"400"}">${esc(lab)}</text><rect x="${X1}" y="${y+3}" width="${Math.max(3,X2-X1)}" height="${rh-8}" rx="2" fill="${col(m.ph)}" ${cr?'stroke="#C00000" stroke-width="2"':""}><title>${esc(m.ph)} · ${fmtD(m.b.planStart)} – ${fmtD(m.b.planEnd)} (${daysBetween(m.b.planStart,m.b.planEnd)+1} d) · float ${r.fl==null?"—":r.fl+" d"}${(m.b.pred||[]).length?" · after "+esc(fmtPred(m.b,B)):""}</title></rect>${base}`; }).join("");
+    const base=m.b.planStart0&&(m.b.planStart0!==m.b.planStart||m.b.planEnd0!==m.b.planEnd)?`<rect x="${x(m.b.planStart0)}" y="${y+rh-5}" width="${Math.max(2,x(addDays(m.b.planEnd0,1))-x(m.b.planStart0))}" height="2.5" fill="var(--ink-3)" opacity=".7"><meta name="robots" content="noindex"><title>Baseline ${fmtD(m.b.planStart0)} – ${fmtD(m.b.planEnd0)}</title></rect>`:"";
+    return `<text x="4" y="${y+12}" font-size="10.5" fill="${cr?"#C00000":"var(--ink)"}" font-weight="${cr?"600":"400"}">${esc(lab)}</text><rect x="${X1}" y="${y+3}" width="${Math.max(3,X2-X1)}" height="${rh-8}" rx="2" fill="${col(m.ph)}" ${cr?'stroke="#C00000" stroke-width="2"':""}><meta name="robots" content="noindex"><title>${esc(m.ph)} · ${fmtD(m.b.planStart)} – ${fmtD(m.b.planEnd)} (${daysBetween(m.b.planStart,m.b.planEnd)+1} d) · float ${r.fl==null?"—":r.fl+" d"}${(m.b.pred||[]).length?" · after "+esc(fmtPred(m.b,B)):""}</title></rect>${base}`; }).join("");
   const fx=x(addDays(f,1)), cm=`<line x1="${fx}" x2="${fx}" y1="${top-6}" y2="${H-20}" stroke="#C00000" stroke-width="1.5"/><text x="${fx-3}" y="${H-8}" font-size="10" text-anchor="end" fill="#C00000">completion ${fmtD(f)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Execution bar chart">${grid}${cm}<text x="4" y="${top-10}" font-size="10" fill="var(--ink-3)">${fmtD(s)} → ${fmtD(f)} · ${T} days</text>${rows}${tx}</svg>
     <div class="legend">${phs.map(ph=>`<span><i style="background:${col(ph)}"></i>${esc(ph)}</span>`).join("")}<span><i style="background:#fff;border:2px solid #C00000"></i>★ critical path (${CP.crit.length} items, no float)</span><span><i style="background:var(--ink-3);height:3px"></i>baseline (after reschedule)</span></div>`; }
@@ -2515,7 +2648,7 @@ const loadExcelJS=()=> exjsP || (exjsP=new Promise((res,rej)=>{ if(window.ExcelJ
   const srcs=["lib/exceljs.min.js","https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"]; let i=0;
   const next=()=>{ if(i>=srcs.length){ exjsP=null; return rej(new Error("load")); } const s=document.createElement("script"); s.src=srcs[i++]; s.onload=()=>window.ExcelJS?res(window.ExcelJS):next(); s.onerror=next; document.head.appendChild(s); }; next(); }));
 function buildSiteManualX(ExcelJS,L,p,ct,B,X){
-  const wb=new ExcelJS.Workbook(); wb.creator="Site Ledger"; wb.calcProperties={fullCalcOnLoad:true};
+  const wb=new ExcelJS.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true};
   const FN="Arial", HF={type:"pattern",pattern:"solid",fgColor:{argb:"FF1F3864"}}, SF={type:"pattern",pattern:"solid",fgColor:{argb:"FFD9E2F3"}}, YF={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFFF00"}}, BF={type:"pattern",pattern:"solid",fgColor:{argb:"FFFCE4D6"}};
   const th={style:"thin",color:{argb:"FFA6A6A6"}}, BRD={top:th,left:th,bottom:th,right:th}, WR={wrapText:true,vertical:"top"};
   const today=fmtD(todayISO()), VOLN={d41:"Vol-1",d42:"Vol-2"};
@@ -3151,7 +3284,7 @@ const DOC_CSS=`.pg{background:#fff;color:#111;font:12px/1.45 "Times New Roman",T
 .pg.lhp{display:flex;flex-direction:column}.pg .lhf{margin-top:auto;padding-top:14px;text-align:center}.pg .lhf img{width:72%;max-width:150mm;display:block;margin:0 auto}
 .pg .figs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}.pg figure{margin:0;break-inside:avoid;text-align:center}.pg figure img{width:100%;height:78mm;object-fit:cover;border:1px solid #888;display:block}.pg figcaption{font-size:11px;font-weight:bold;margin-top:3px}
 .pg table.kv td{padding:1px 4px;vertical-align:top}.pg table.kv td:first-child{width:38%;font-weight:bold}.pg .sg{display:flex;justify-content:space-between;gap:30px;margin-top:34px}.pg .sg div{white-space:normal}.pg .sg div:last-child{text-align:right}`;
-function packHTML(list,o={}){ const p=proj()||{}; return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.name||"Bill")} — documents</title><style>body{margin:0;background:#888}${DOC_CSS}
+function packHTML(list,o={}){ const p=proj()||{}; return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(p.name||"Bill")} — documents</title><style>body{margin:0;background:#888}${DOC_CSS}
 @page{size:A4 portrait;margin:0}@page land{size:A4 landscape;margin:0}.pg{page-break-after:always;margin:0 auto}.pg.land{page:land}tfoot{display:table-row-group}@media print{body{background:#fff}@page{margin:13mm 14mm 14mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px serif}}@page land{margin:12mm 13mm 13mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font:9px serif}}.pg,.pg.land{padding:0;width:auto;min-height:0}.pg.lhp{min-height:266mm}.pg .sg,.pg tr{break-inside:avoid}}@media screen{.pg{margin:10px auto;box-shadow:0 1px 6px rgba(0,0,0,.4)}}</style></head><body>${list.map(docHTML).join("")}${o.print?'<script>addEventListener("load",()=>setTimeout(()=>print(),500))<\/script>':""}</body></html>`; }
 async function packDocx(list){
   const D=await loadDocx(); const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,PageOrientation,BorderStyle,ImageRun,Footer}=D;
@@ -3185,7 +3318,7 @@ async function packDocx(list){
     });
     const ftr=d.letterhead&&LF&&ImageRun&&Footer?{footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new ImageRun({data:LF.buf,transformation:{width:440,height:Math.round(440*LF.h/LF.w)}})]})]})}}:{};
     return {...ftr,properties:{page:{size:d.landscape?{orientation:PageOrientation.LANDSCAPE,width:11906,height:16838}:{width:11906,height:16838},margin:{top:900,bottom:900,left:900,right:900}}},children:ch}; });
-  return Packer.toBlob(new Document({creator:"Site Ledger",title:((proj()||{}).name||"Bill")+" documents",sections}));
+  return Packer.toBlob(new Document({creator:"Project Management 7/11",title:((proj()||{}).name||"Bill")+" documents",sections}));
 }
 let docxP=null;
 const loadDocx=()=> docxP||(docxP=new Promise((res,rej)=>{ const s=document.createElement("script"); s.src="lib/docx.umd.js"; s.onload=()=>res(window.docx); s.onerror=()=>{docxP=null;rej(new Error("load"));}; document.head.appendChild(s); }));
@@ -3572,7 +3705,7 @@ function fundStatus(){ const p=proj()||{}, L=cashLedger(), W=workPL(), pct=num(p
   const bal=L.bal, ratio=top>0?bal/top:(bal>0?1:0), due=num(W.unpaid), need=Math.max(0,Math.round(top-bal),Math.round(due-bal));
   const low=L.ev.length>0&&(bal<=0||ratio<=pct/100||due>bal), inv=invList(), split=inv.map(v=>({name:String(v.name).trim(),amt:Math.round(need*num(v.share)/100)}));
   return {bal,top,topD,ratio,pct,due,free:bal-due,need,low,split,blocked:W.blocked,withDept:W.withDept,sdHeld:W.sd,hasAny:L.ev.length>0,W,fixed}; }
-function fundMsg(F){ const p=proj()||{}; return `Fund request — ${p.name||"work"}${p.workOrderNo?" (WO "+p.workOrderNo+")":""}\nWork fund available: ${inr0(F.bal)}${F.top>0?` (${Math.round(F.ratio*100)}% of working fund ${inr0(F.top)})`:""}\nUnpaid bills / dues: ${inr0(F.due)}\nPlease deposit about ${inr0(F.need)}${F.split.length>1?":\n"+F.split.map(s=>`${s.name}: ${inr0(s.amt)}`).join("\n"):""}\n— ${S.myName||"Site Ledger"}`; }
+function fundMsg(F){ const p=proj()||{}; return `Fund request — ${p.name||"work"}${p.workOrderNo?" (WO "+p.workOrderNo+")":""}\nWork fund available: ${inr0(F.bal)}${F.top>0?` (${Math.round(F.ratio*100)}% of working fund ${inr0(F.top)})`:""}\nUnpaid bills / dues: ${inr0(F.due)}\nPlease deposit about ${inr0(F.need)}${F.split.length>1?":\n"+F.split.map(s=>`${s.name}: ${inr0(s.amt)}`).join("\n"):""}\n— ${S.myName||"Project Management 7/11"}`; }
 function fundBox(mode){ let F; try{ F=fundStatus(); }catch{ return ""; } const pc=x=>Math.round(x*100)+"%";
   if(!F.hasAny) return mode==="alert"?"":`<div class="banner">No money recorded yet. Add investor money — EMD, PG, work fund — in Investor dashboard → Investor cash log. Expenses then draw from the work fund and the app warns when it falls to ${F.pct}%.</div>`;
   const lvl=F.top>0?`${pc(F.ratio)} of ${inr0(F.top)} (${F.fixed?"working fund set for this work":"working fund level on "+fmtD(F.topD)})`:"no work money in yet";
@@ -4670,7 +4803,7 @@ const FAQ=[["A document shows blanks “____”.","Fill the missing field in Con
 const GLOSS=[["RA bill","Running Account (part) bill"],["EOT","Extension of Time"],["LD","Liquidated damages / compensation for delay (GCC cl. 2)"],["TDS (deviation)","Tentative Deviation Statement"],["EI / SI","Extra item / Substitute item"],["DSR / DAR","CPWD Delhi Schedule of Rates / Analysis of Rates 2023"],["MB / e-MB","Measurement book"],["EIC","Engineer-in-Charge"],["HoE","Head of Engineering"],["PG / SD","Performance guarantee 5% / Security deposit 5%"],["CAR / WC","Contractor's All Risk / Workmen's Compensation policy"],["19D","Labour statement under Contract Labour Rules"],["MPR","Monthly progress report"],["SPI","Schedule performance index = work done ÷ work planned"]];
 function guideTicks(){ const c=CT(), P=!!proj();
   return [["Project created",S.projects.length>0,"portfolio"],["Contract details filled",P&&!!c.cName&&!!(c.loaNo||c.woDate||proj().workOrderNo),"rabill"],["BOQ entered",P&&S.boq.length>0,"boq"],["Plan dates on BOQ items",P&&S.boq.some(b=>b.planStart),"boq"],["Workers added",P&&(S.workers||[]).length>0,"labour"],["First day in site register",P&&(S.progress||[]).length>0,"site"],["First expense recorded",P&&S.expenses.length>0,"expenses"],["First RA bill made",P&&S.bills.some(b=>b.kind),"rabill"],["First letter on record",P&&(S.letters||[]).length>0,"letters"]]; }
-function guideBlocks(){ const B=[H("CONTRACTOR SITE LEDGER — USER MANUAL & TRAINING",{center:true}),P_("Finance · Site · Bill · Letters for civil and electrical works (CWC — Model GCC Dec-2025, CPWD DSR / DAR 2023, Specs 2019, Works Manual 2026).",{align:"center"})];
+function guideBlocks(){ const B=[H("CONTRACTOR PROJECT MANAGEMENT 7/11 — USER MANUAL & TRAINING",{center:true}),P_("Finance · Site · Bill · Letters for civil and electrical works (CWC — Model GCC Dec-2025, CPWD DSR / DAR 2023, Specs 2019, Works Manual 2026).",{align:"center"})];
   GUIDE.forEach(g=>{ B.push(H(g.t)); if(g.lead) B.push(P_(g.lead)); B.push(P_(g.steps.map((s,i)=>`${i+1}. ${s}`).join("\n"))); (g.tips||[]).forEach(t=>B.push(P_("Tip: "+t,{small:true}))); });
   B.push(H("9. Time limits — contract letters"),TB([["Letter / action","Time limit","Clause"]],TIMELIMITS));
   B.push(H("10. Training lessons")); LESSONS.forEach(l=>{ B.push(P_(l.t+" — "+l.obj,{bold:true}),P_(l.do.map((s,i)=>`${i+1}. ${s}`).join("\n")),P_(l.q.map(([q,a])=>`Q: ${q}\nA: ${a}`).join("\n"),{small:true})); });
@@ -4692,7 +4825,7 @@ function vGuide(v){
     const a=ev.target.closest("[data-g]")?.dataset.g; if(!a) return;
     if(a==="practice") return makePractice();
     if(!S.downloads){ toast("Downloads aren't available in this view — use your browser's print."); return; }
-    try{ if(a==="docx") await S.downloads.save({filename:"Site Ledger - user manual.docx",data:await packDocx(guideBlocks())}); else await S.downloads.save({filename:"Site Ledger - user manual.html",data:packHTML(guideBlocks())}); toast("Manual saved"); }catch(e){ if(!(e&&e.code==="declined")) toast("Couldn't prepare the file."); } };
+    try{ if(a==="docx") await S.downloads.save({filename:"Project Management 7-11 - user manual.docx",data:await packDocx(guideBlocks())}); else await S.downloads.save({filename:"Project Management 7-11 - user manual.html",data:packHTML(guideBlocks())}); toast("Manual saved"); }catch(e){ if(!(e&&e.code==="declined")) toast("Couldn't prepare the file."); } };
 }
 async function makePractice(){
   const t=todayISO(), H=headsFromTemplate("civil");
@@ -4789,7 +4922,7 @@ function mprDocs(l){ const p=proj(), c=CT(), ym=l.ym||todayISO().slice(0,7), a=y
   return out; }
 
 /* ---------- Module 2: compliance (NIT / Model GCC Dec-2025) & tests (FQP Appendix T-XX) ---------- */
-const MODS=[["subs","★ Submissions & decisions",["subs"]],["nit","0 · NIT / contract",["contract"]],["fin","1 · Site finance",["overview","budget","expenses","report","payees","materials","bills","cost","checks"]],["site","2 · Site work & compliance",["site","progress","boq","sitemanual","labour","compliance","tests","library","refs"]],["bill","3 · Bills, TDS / FDS & letters",["msheet","rabill","letters","comm"]],["rep","4 · Reports",["reports","report"]],["more","Search & more",["search","assistant","portfolio","guide","team"]]];
+const MODS=[["subs","★ Submissions & decisions",["subs","docs"]],["nit","0 · NIT / contract",["contract"]],["fin","1 · Site finance",["overview","budget","expenses","report","payees","materials","bills","cost","checks"]],["site","2 · Site work & compliance",["site","progress","boq","sitemanual","labour","compliance","tests","library","refs"]],["bill","3 · Bills, TDS / FDS & letters",["msheet","rabill","letters","comm"]],["rep","4 · Reports",["reports","report"]],["more","Search & more",["search","assistant","portfolio","guide","team"]]];
 const modOf=k=>(MODS.find(m=>m[2].includes(k))||MODS[0])[0];
 const APPROVED={cement:["ACC","UltraTech","Ultra Tech","Ambuja","Shree","Lafarge","Duraguard","Birla","Chettinad","Ramco","India Cement","JSW"],steel:["TATA","SAIL","Jindal","JSW","RINL","Vizag"],sheet:["TATA BlueScope","BlueScope","JSW"],paint:["Asian","Berger","Nerolac","Dulux","ICI","Nippon","Jotun","Shalimar"],cable:["Finolex","Havells","Polycab","KEC","KEI","Gloster"],pipe:["TATA","Jindal","Prakash","Surya","Supreme","Finolex","Astral","Ashirvad","Jain"],sanitary:["Jaquar","Hindware","Kohler","Cera","Roca","Parryware"],switchgear:["L&T","Siemens","Legrand","ABB","Schneider","Havells","Hager","Standard"]};
 const makeCat=m=>{ m=String(m||"").toLowerCase(); return /cement/.test(m)&&!/concrete/.test(m)?"cement":/steel|tmt|bar|rebar/.test(m)?"steel":/galvalume|roofing sheet|profile sheet/.test(m)?"sheet":/paint|emulsion|primer|enamel|distemper/.test(m)?"paint":/cable|wire/.test(m)?"cable":/pipe/.test(m)?"pipe":/wc|wash ?basin|urinal|tap|cock|cistern/.test(m)?"sanitary":/mcb|mccb|switch|db\b|distribution board/.test(m)?"switchgear":""; };
@@ -5170,7 +5303,7 @@ function musterDoc(ym,blank){ const p=proj()||{}, c=CT(), A=(S.att||[]).find(a=>
   return {title:`Muster roll Form XVI — ${monLabel(ym)}`,landscape:true,small:true,blocks:[H("FORM XVI",{center:true}),P_("[See Rule 78 (2) (a)]  MUSTER ROLL",{align:"center"}),
     KV([["Name & address of contractor",`${c.cName||""}, ${c.cAddr||""}`],["Name & address of establishment under which contract is carried on",`Central Warehousing Corporation, ${c.office||""}`],["Nature & location of work",p.name||""],["Name & address of principal employer",`Central Warehousing Corporation, ${c.office||""}`],["For the month",monLabel(ym).replace(" "," 20")]]),
     TB([["Sl.","Name of workman","Sex","Father's / husband's name","Category",...Array.from({length:dim},(_,i)=>String(i+1)),"Total days","Remarks"]],rows,{num:[]}),
-    P_(blank?"Mark P (present) / A (absent) daily at site. Office desk ticks the same names in Site Ledger → Daily site → Labour → Muster roll; the bill prints Form XVI and the Clause 19D statement from it.":"Printed from Site Ledger. Daily totals tally with the daily site register (labour by trade).",{small:true}),SIGN(contractorSign(),"")]}; }
+    P_(blank?"Mark P (present) / A (absent) daily at site. Office desk ticks the same names in Project Management 7/11 → Daily site → Labour → Muster roll; the bill prints Form XVI and the Clause 19D statement from it.":"Printed from Project Management 7/11. Daily totals tally with the daily site register (labour by trade).",{small:true}),SIGN(contractorSign(),"")]}; }
 
 /* ---------- EOT conditions (ZMC NIT / normal NIT) — defaults by contract type, refined by reading the NIT ---------- */
 function eotCond(){ const c=CT(), z=isZct(c), K=c.eotCond||{}, tv=num((proj()||{}).contractValue)||num(c.estCost), lt=c.ldType||(z?"z":(tv&&tv<=1e6?"a":"c"));
@@ -5258,7 +5391,7 @@ function eotFlags(rng){ const E=eotCalc(rng), c=CT(), p=proj()||{}, K=eotCond(),
   if(!c.actualCompletion) F.push({t:"Actual date of completion not entered — delay and LD are worked out up to the proposed EOT date and will recalculate when it is entered (Inputs!B16).",red:false});
   return F; }
 async function eotExcel(rng){ const ExcelJS=await loadExcelJS(), E=eotCalc(rng), K=eotCond(), p=proj()||{}, c=CT(), X=execMap(), ev=S.boq.reduce((s,b)=>s+num(X.m[b.id])*num(b.rate),0), tv=num(p.contractValue)||num(c.estCost);
-  const wb=new ExcelJS.Workbook(); wb.creator="Site Ledger"; wb.calcProperties={fullCalcOnLoad:true}; const SH={}; ["EOT Summary","Hindrance Analysis","Inputs","Chronology","Technical Observations"].forEach(n=>SH[n]=wb.addWorksheet(n));
+  const wb=new ExcelJS.Workbook(); wb.creator="Project Management 7/11"; wb.calcProperties={fullCalcOnLoad:true}; const SH={}; ["EOT Summary","Hindrance Analysis","Inputs","Chronology","Technical Observations"].forEach(n=>SH[n]=wb.addWorksheet(n));
   const D=s=>{ if(!s) return null; const [y,m,d]=String(s).slice(0,10).split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); }, FL=a=>({type:"pattern",pattern:"solid",fgColor:{argb:a}}), q=s=>String(s||"").replace(/"/g,"'");
   const st=(cell,o={})=>{ cell.font={name:o.fn||"Arial",size:o.sz||9,bold:!!o.b,color:o.col?{argb:o.col}:undefined}; if(o.fill) cell.fill=FL(o.fill); cell.alignment={horizontal:o.h,vertical:o.v||(o.wrap?"top":undefined),wrapText:!!o.wrap}; if(o.nf) cell.numFmt=o.nf; if(o.bd) cell.border={top:{style:"thin"},left:{style:"thin"},bottom:{style:"thin"},right:{style:"thin"}}; return cell; };
   const put=(ws,a,v,o)=>{ const cl=ws.getCell(a); cl.value=(typeof v==="string"&&v.startsWith("="))?{formula:v.slice(1)}:v; return st(cl,o); };
@@ -5518,7 +5651,7 @@ function dayFormPage(d,blank){
   const day=d?new Date(d+"T00:00:00").toLocaleDateString("en-IN",{weekday:"long"}):"", no=D?(S.progress||[]).filter(x=>x.id<=d).length:"";
   const sum=blank?"":chk.length?`<div class="ck"><b>To complete / check before finalising (${chk.length}):</b><ol>${chk.map(x=>`<li>${esc(x.t)}</li>`).join("")}</ol></div>`:`<div class="ok">✓ All required entries are present for this day.</div>`;
   return `<section class="dfp">
-<div class="hd"><div><div class="org">CENTRAL WAREHOUSING CORPORATION · ${esc(String(c.office||"Regional Office").toUpperCase())} · ENGINEERING</div><h1>DAILY SITE REPORT (Site Register)</h1></div><div class="hr">${blank?"Filled at site by Contractor's Supervisor (paper)<br>Office desk enters it in Site Ledger app → Daily site":`Report no. ${no} · printed from Site Ledger app<br>Status: <b>${D?.final?"Finalised":"Open — not finalised"}</b>`}</div></div>
+<div class="hd"><div><div class="org">CENTRAL WAREHOUSING CORPORATION · ${esc(String(c.office||"Regional Office").toUpperCase())} · ENGINEERING</div><h1>DAILY SITE REPORT (Site Register)</h1></div><div class="hr">${blank?"Filled at site by Contractor's Supervisor (paper)<br>Office desk enters it in Project Management 7/11 app → Daily site":`Report no. ${no} · printed from Project Management 7/11 app<br>Status: <b>${D?.final?"Finalised":"Open — not finalised"}</b>`}</div></div>
 <div style="display:flex;flex-direction:column;gap:4px">
 <div class="rw">${F("Name of work",blank?"":p.name,0,2)}${F("WO / Agmt. No.",blank?"":(p.workOrderNo||c.agreementNo||""),0,1)}</div>
 <div class="rw">${F("Contractor",blank?"":c.cName,0,2)}${F("Centre / CW",blank?"":(c.centre||p.location||""),0,1)}</div>
@@ -5536,7 +5669,7 @@ ${sum}
 <div class="f" style="align-items:center"><b style="color:#0f4c5c">8 · PHOTOS</b><span>Nos. taken</span>${ln(blank?"":String(ph.length),miss.has("photo"),"max-width:46px")}${tk(!blank&&nW)}Work${tk(!blank&&nH)}Hindrance<span style="margin-left:8px">Captions</span>${ln(blank?"":ph.map(x=>x.cap).filter(Boolean).join("; "),0)}</div>
 <div class="sg"><div><span class="ln"></span><b>Contractor's Supervisor</b><span>Name &amp; sign</span></div><div><span class="ln"></span><b>Site Engineer / EIC (CWC)</b><span>Checked &amp; sign</span></div><div><span class="ln"></span><b>Office desk: entered in app by</b><span>Name / date · ${tk(!blank&&D)}Saved ${tk(!blank&&D?.final)}Finalised</span></div></div>
 </section>`; }
-function dayFormDoc(dates,blank){ const p=proj()||{}; return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.name||"Work")} — daily site form</title><style>@page{size:A4 portrait;margin:0}body{margin:0;background:#888}${DF_CSS}@media screen{.dfp{margin:10px auto;box-shadow:0 1px 6px rgba(0,0,0,.4)}}@media print{body{background:#fff}}</style></head><body>${dates.map(d=>dayFormPage(d,blank)).join("")}<script>function fit(){ document.querySelectorAll(".dfp").forEach(p=>{ p.style.zoom=1; const h=p.scrollHeight; if(h>1122) p.style.zoom=Math.max(.75,1122/h).toFixed(3); }); } fit(); addEventListener("load",()=>{ fit(); setTimeout(()=>print(),500); })<\/script></body></html>`; }
+function dayFormDoc(dates,blank){ const p=proj()||{}; return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${esc(p.name||"Work")} — daily site form</title><style>@page{size:A4 portrait;margin:0}body{margin:0;background:#888}${DF_CSS}@media screen{.dfp{margin:10px auto;box-shadow:0 1px 6px rgba(0,0,0,.4)}}@media print{body{background:#fff}}</style></head><body>${dates.map(d=>dayFormPage(d,blank)).join("")}<script>function fit(){ document.querySelectorAll(".dfp").forEach(p=>{ p.style.zoom=1; const h=p.scrollHeight; if(h>1122) p.style.zoom=Math.max(.75,1122/h).toFixed(3); }); } fit(); addEventListener("load",()=>{ fit(); setTimeout(()=>print(),500); })<\/script></body></html>`; }
 function formDates(a,z){ const st=workStart(), t=todayISO(), out=[]; for(let x=a;x<=z&&x<=t&&out.length<62;x=addDays(x,1)){ if(st&&x<st) continue; out.push(x); } (S.progress||[]).forEach(x=>{ if(x.id>=a&&x.id<=z&&!out.includes(x.id)) out.push(x.id); }); return out.sort(); }
 async function sitePrint(kind,d,btn){
   if(!S.downloads){ toast("Downloads aren't available in this view."); return; }
@@ -5767,7 +5900,7 @@ function contextBlock(){
   return `PROJECT SUMMARY (JSON):\n${JSON.stringify(summary)}\n\nEXPENSE ENTRIES (CSV, ${E.length} rows${E.length>700?", latest 700 shown":""}):\n${dataCSV(E.slice(-700))}`;
 }
 function rules(){
-  return `You are the finance assistant inside "Site Ledger", the cash book a civil / electrical works contractor keeps for one project (work type: ${proj().workType||"not set"}). Today is ${fmtD(todayISO())}. All amounts are Indian Rupees: write them with Indian digit grouping (₹1,45,800) and use lakh (L) for large figures. Dates are dd.mm.yyyy.
+  return `You are the finance assistant inside "Project Management 7/11", the cash book a civil / electrical works contractor keeps for one project (work type: ${proj().workType||"not set"}). Today is ${fmtD(todayISO())}. All amounts are Indian Rupees: write them with Indian digit grouping (₹1,45,800) and use lakh (L) for large figures. Dates are dd.mm.yyyy.
 Answer only from the project data below; if the data cannot answer, say what is missing. Do the arithmetic carefully and state totals exactly. Keep replies short: the direct answer first, then at most 6 bullets. No tables, no headings.
 Expense heads by cost group — ${GROUPS.map(g=>[g,heads().filter(h=>h.group===g).map(h=>h.name)]).filter(x=>x[1].length).map(([g,h])=>`${g}: ${h.join(", ")}`).join(" | ")}. Payment modes: ${MODES.join(", ")}.
 ${S.tools?`When the user tells you about a payment or purchase to record, call draft_expense once per entry; it only creates a draft that the user reviews and saves, so say so. Infer qty, rate and GST only when stated. If a detail like payee or amount is missing, ask instead of guessing. Use find_expenses if you need entries older than the rows shown.`:`You cannot create or change entries. If the user wants to record something, tell them to use "+ Add entry" or Quick entry on the Expenses tab.`}
@@ -6081,7 +6214,7 @@ function selectProject(id){ S.boqJustAdded=0; setTimeout(subscribeSign,0);
 
 
 /* ---------- Backup / export / restore (one file per work or for all works) ---------- */
-const BK_PROJ=["boq","bills","msheet","letters","tests"], BK_SITE=["progress","attendance","workers","subs","expenses","vpay","vendors","budget","reqs"];
+const BK_PROJ=["boq","bills","msheet","letters","tests"], BK_SITE=["progress","attendance","workers","subs","expenses","vpay","vendors","budget","reqs","docs"];
 async function backupWork(id){ const g=async path=>{ try{ const q=await S.db.collection(path).get(); return q.docs.map(d=>({id:d.id,data:d.data()})); }catch{ return []; } };
   const pd=await S.db.doc(`projects/${id}`).get(); if(!pd.exists) return null; const w={id,data:pd.data(),projects:{},site:{},billMeas:{},decisions:[],signoffs:[],contract:null};
   for(const c of BK_PROJ) w.projects[c]=await g(`projects/${id}/${c}`);
@@ -6152,7 +6285,7 @@ async function boot(){
   S.db.collection("projects").onSnapshot(s=>{
     if(!s.metadata.fromCache){ clearTimeout(timer); S.offline=false; }
     S.allProjects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||""))); applyVisibleProjects();
-    S.loadedProjects=true; setTimeout(watchAll,0); if(!S._mig){ S._mig=1; setTimeout(migrateSiteData,1500); }
+    S.loadedProjects=true; setTimeout(watchAll,0); setTimeout(watchDocs,0); if(!S._mig){ S._mig=1; setTimeout(migrateSiteData,1500); }
     if(S.port.data && S.port.data.map(x=>x.id).sort().join()!==S.projects.map(x=>x.id).sort().join()) S.port.data=null;
     if(!S.projects.some(p=>p.id===S.pid)){ const saved=store.get("ledger.pid"); const pick=S.projects.find(p=>p.id===saved)||S.projects[0]; if(pick) selectProject(pick.id); else { S.pid=null; render(); } }
     else render();
