@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "3.8.0";
+  const VERSION = "3.9.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -238,9 +238,9 @@
 /* ---------- access: the owner (config/team.owner) or a person in team/{uid} that the owner has not blocked ---------- */
   async function access(fs, user) {
     if (isLocal()) return { owner: user.email, me: null };
-    const em = String(user.email || "").toLowerCase();
-    if (isCodeUser(user)) { const d = await fs.doc("team/" + user.uid).get(); const t = d.exists ? d.data() : null; return t && t.active !== false ? { owner: "", me: t } : null; }
-    try { const c = await fs.doc("config/team").get(); if (c.exists) return c.data().owner === em ? { owner: em, me: null } : null; } catch { return null; }
+    const em = String(user.email || "").toLowerCase(), fast = async (p) => { const ref = fs.doc(p); try { if (!sessionStorage.getItem("sl.ask")) { const c = await ref.get({ source: "cache" }); if (c.exists) return c; } } catch {} const r = await ref.get(); try { sessionStorage.removeItem("sl.ask"); } catch {} return r; };
+    if (isCodeUser(user)) { let d = await fast("team/" + user.uid); if (d.metadata && d.metadata.fromCache && (d.data() || {}).active === false) d = await fs.doc("team/" + user.uid).get(); const t = d.exists ? d.data() : null; return t && t.active !== false ? { owner: "", me: t } : null; }
+    try { const c = await fast("config/team"); if (c.exists) return c.data().owner === em ? { owner: em, me: null } : null; } catch { return null; }
     try { await fs.doc("config/team").set({ owner: em, created: new Date().toISOString() }); return { owner: em, me: null }; } catch { return null; }
   }
   async function noAccess(auth, user) { await whenBody();
@@ -257,6 +257,26 @@
       el.querySelector("#slb-go").onclick = async (ev) => { ev.target.disabled = true; const g = await geo(); ev.target.disabled = false; if (g) { closeScreen(); res(g); } else { el.querySelector("#slb-m").className = "slb-msg err"; el.querySelector("#slb-m").textContent = "Location not received. Turn on location for this app in phone settings and try again."; } }; }); }
     fs.collection("logins").add({ uid: user.uid, name: (me && me.name) || user.email || "", at: new Date().toISOString(), ...(L || {}) }).catch(() => {});
   }
+  /* ---------- open with the phone's own face, fingerprint or PIN ----------
+     The phone checks the person; no face or fingerprint ever reaches the app. The first sign-in still needs the code and password. */
+  const LOCK_KEY = "sl.lock", lockGet = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY) || "null"); } catch { return null; } }, lockSet = (v) => { try { v ? localStorage.setItem(LOCK_KEY, JSON.stringify(v)) : localStorage.removeItem(LOCK_KEY); } catch {} };
+  const b64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))), unb = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const nLock = () => { const C = window.Capacitor; return isNative() && C.isPluginAvailable && C.isPluginAvailable("PhoneLock") ? (C.Plugins && C.Plugins.PhoneLock) || C.registerPlugin("PhoneLock") : null; };
+  async function lockCan() { try { if (isNative()) { const n = nLock(); return !!(n && (await n.available()).ok); } return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch { return false; } }
+  async function lockOn(user) { if (isNative()) { await nLock().ask({ title: "Project Management 7/11" }); lockSet({ uid: user.uid, native: 1 }); return; }
+    const nm = (TEAM && TEAM.me && TEAM.me.name) || user.email || "user", c = await navigator.credentials.create({ publicKey: { challenge: rnd(32), rp: { name: "Project Management 7/11" }, user: { id: rnd(16), name: nm, displayName: nm }, pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }], authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000 } });
+    lockSet({ uid: user.uid, id: b64u(c.rawId) }); }
+  async function lockAsk(k) { if (k.native) { await nLock().ask({ title: "Project Management 7/11" }); return; }
+    await navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: "public-key", id: unb(k.id), transports: ["internal"] }], userVerification: "required", timeout: 60000 } }); }
+  let LOCKED = null;
+  function unlock(auth) { const k = lockGet(); if (!k) return Promise.resolve(); if (LOCKED) return LOCKED;
+    LOCKED = whenBody().then(() => new Promise((res) => { const el = h(`<div class="slb-ov" id="slb-lock" role="dialog" aria-modal="true"><div class="slb-card"><div class="slb-brand"><i></i>Project Management 7/11</div><h1>App is locked</h1><p>Use your face, fingerprint or phone PIN. <span lang="hi">चेहरा, फिंगरप्रिंट या फोन का पिन लगाएं।</span></p><div class="slb-row"><button class="slb-btn pri" id="slb-u">Open</button></div><button class="slb-link" id="slb-uo">Sign in with code and password</button><div class="slb-msg" id="slb-um"></div></div></div>`); document.body.appendChild(el);
+      let busy = false; const go = async () => { if (busy) return; busy = true; const m = el.querySelector("#slb-um"); m.textContent = ""; try { await lockAsk(k); el.remove(); LOCKED = null; res(); } catch { m.className = "slb-msg err"; m.textContent = "Not opened. Press Open and try again."; } busy = false; };
+      el.querySelector("#slb-u").onclick = go; el.querySelector("#slb-uo").onclick = async () => { lockSet(null); try { await auth.signOut(); } catch {} location.reload(); }; go(); })); return LOCKED; }
+  async function lockOffer(user) { try { if (lockGet() || localStorage.getItem("sl.lockAsked") === user.uid || !(await lockCan())) return; localStorage.setItem("sl.lockAsked", user.uid); } catch { return; }
+    await whenBody(); await new Promise((res) => { const el = screen(`<h1>Open with face or fingerprint?</h1><p>From next time the app opens with your phone's own face, fingerprint or PIN. Code and password are not needed each time.</p><p lang="hi">अगली बार से चेहरे या फिंगरप्रिंट से ऐप खुलेगा।</p><div class="slb-row"><button class="slb-btn pri" id="slb-y">Yes, turn on</button><button class="slb-btn" id="slb-n">Not now</button></div><div class="slb-msg" id="slb-m"></div>`), end = () => { closeScreen(); res(); };
+      el.querySelector("#slb-n").onclick = end; el.querySelector("#slb-y").onclick = async () => { try { await lockOn(user); end(); } catch { const m = el.querySelector("#slb-m"); m.className = "slb-msg err"; m.textContent = "Not turned on. Try again, or press Not now."; } }; }); }
+  let hidAt = 0; document.addEventListener("visibilitychange", () => { if (document.hidden) { hidAt = Date.now(); return; } if (hidAt && Date.now() - hidAt > 10 * 60000 && TEAM && lockGet()) unlock(AUTH); });
   const codes = {
     get link() { return isNative() ? "" : location.origin + location.pathname; },
     async list() { const q = await FS.collection("codes").get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !c.replaced).sort((a, b) => String(a.name).localeCompare(String(b.name))); },
@@ -289,13 +309,15 @@
     const auth = FB.auth(); AUTH = auth;
     try { await auth.setPersistence(FB.auth.Auth.Persistence.LOCAL); } catch {}
     let user = await new Promise((r) => { const un = auth.onAuthStateChanged((u) => { un(); r(u); }); });
-    if (!user) user = await askLogin(auth);
+    if (!isLocal() && user) { const k = lockGet(); if (k && k.uid === user.uid) await unlock(auth); else if (k) lockSet(null); }
+    if (!user) { lockSet(null); user = await askLogin(auth); }
     FS = fs; ME = user;
     if (!isLocal()) { try { fs.doc("profiles/" + user.uid).set({ email: String(user.email || "").toLowerCase(), name: user.displayName || "", seen: new Date().toISOString() }, { merge: true }).catch(() => {}); } catch {} }
     const team = await access(fs, user); if (!team) await noAccess(auth, user);
     if (!isLocal() && JUST_IN) await recordLogin(fs, auth, user, team.me);
-    if (team.me) fs.doc("team/" + user.uid).onSnapshot((d) => { const t = d.exists ? d.data() : null; if (!d.metadata.fromCache && (!t || t.active === false)) location.reload(); }, () => location.reload());
+    if (team.me) fs.doc("team/" + user.uid).onSnapshot((d) => { const t = d.exists ? d.data() : null; if (d.metadata.fromCache) return; if (!t || t.active === false || ["role", "projects", "contracts"].some((k) => JSON.stringify(t[k]) !== JSON.stringify(team.me[k]))) location.reload(); }, () => { try { sessionStorage.setItem("sl.ask", "1"); } catch {} location.reload(); });
     TEAM = team;
+    if (!isLocal() && JUST_IN) await lockOffer(user);
     whenBody().then(addAccountButton);
     return { fs, auth, user, app };
   })();
@@ -326,11 +348,14 @@
     const m = h(`<div class="slb-menu"><div class="slb-sheet"><h3>${esc(own ? ME.email : (TEAM.me && TEAM.me.name) || "Signed in")}</h3><div class="sub">${own ? "Owner" : "Code " + esc(String(ME.email).split("@")[0].toUpperCase())} · Firebase project ${esc(FB.app().options.projectId)} · app ${VERSION}${navigator.onLine ? "" : " · offline — entries will sync when online"}</div>
       ${own ? `<button class="it" data-a="team">People and login codes</button>` : ""}
       ${own ? `<button class="it" data-a="bk">Backup / restore all data (All projects)</button>` : ""}
+      <button class="it" data-a="lock">${lockGet() ? "Turn off face / fingerprint opening" : "Open with face or fingerprint"}</button>
       <button class="it" data-a="out">Sign out</button>
       ${own ? `<button class="it" data-a="lib">Load reference library</button><button class="it" data-a="cfg">Change Firebase project on this device</button>` : ""}
       <button class="it" data-a="x">Close</button></div></div>`);
     m.onclick = async (ev) => { const a = ev.target.dataset && ev.target.dataset.a; if (ev.target === m || a === "x") return m.remove();
-      if (a === "out") { await AUTH.signOut(); location.reload(); }
+      if (a === "lock") { m.remove(); const say = (t) => { const e = document.getElementById("toast"); if (e) { e.textContent = t; e.hidden = false; setTimeout(() => (e.hidden = true), 4000); } };
+        if (lockGet()) { lockSet(null); say("Turned off"); } else if (!(await lockCan())) say("Set a face, fingerprint or PIN in the phone's settings first"); else { try { await lockOn(ME); say("Turned on. Next time the app opens with face or fingerprint."); } catch { say("Not turned on"); } } return; }
+      if (a === "out") { lockSet(null); await AUTH.signOut(); location.reload(); }
       if (a === "cfg") { localStorage.removeItem(CFG_KEY); localStorage.setItem(MODE_KEY, "firebase"); await AUTH.signOut().catch(() => {}); location.reload(); }
       if (a === "bk") { m.remove(); document.getElementById("projBak").click(); }
       if (a === "lib") { m.remove(); askLibrary(); }
