@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "3.9.0";
+  const VERSION = "4.0.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -166,8 +166,8 @@
   }
   // a person with chosen works may only ask the server for those works, so the lists are asked for by id
   // and is listened to one work at a time (a list request the rules can't prove safe would be refused as a whole)
-  function scoped(fs, p) { const t = TEAM && TEAM.me; if (!t || !Array.isArray(t.projects) || !["projects", "contracts", "decisions"].includes(p)) return null;
-    const ids = [...new Set(p === "contracts" ? t.contracts || [] : t.projects)], byPid = p === "decisions", c = fs.collection(p), src = ids.map((id) => (byPid ? c.where("pid", "==", id) : c.doc(id)));
+  function scoped(fs, p) { const t = TEAM && TEAM.me; const one = p === "team" && t && !["admin", "eic", "se"].includes(t.role); if (!one){ if (!t || !Array.isArray(t.projects) || !["projects", "contracts", "decisions"].includes(p)) return null; }
+    const ids = one ? [ME.uid] : [...new Set(p === "contracts" ? t.contracts || [] : t.projects)], byPid = p === "decisions", c = fs.collection(p), src = ids.map((id) => (byPid ? c.where("pid", "==", id) : c.doc(id)));
     const join = (parts) => { const docs = parts.flatMap((x) => (byPid ? x.docs.map(wrapDocSnap) : [wrapDocSnap(x)].filter((d) => d.exists))); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: parts.some((x) => x.metadata && x.metadata.fromCache) }, docChanges: () => [], forEach: (f) => docs.forEach(f) }; };
     return { get: async () => join((await Promise.all(src.map((r) => r.get().catch(() => null)))).filter(Boolean)),
       onSnapshot: (f) => { const last = ids.map(() => undefined); const fire = () => { if (last.every((x) => x !== undefined)) f(join(last.filter(Boolean))); };
@@ -282,7 +282,7 @@
     async list() { const q = await FS.collection("codes").get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => !c.replaced).sort((a, b) => String(a.name).localeCompare(String(b.name))); },
     // a second, temporary Firebase session makes the account, so that the owner stays signed in
     async create({ name, role, projects, contracts, needLoc, password, replaces }) {
-      const pre = { con: "CON", sup: "SUP", se: "SE", eic: "EIC", acc: "ACC", inv: "INV" }[role] || "USR", app2 = FB.initializeApp(FB.app().options, "mk" + Date.now()), a2 = app2.auth();
+      const pre = { con: "CON", eng: "ENG", sup: "SUP", se: "SE", eic: "EIC", acc: "ACC", inv: "INV" }[role] || "USR", app2 = FB.initializeApp(FB.app().options, "mk" + Date.now()), a2 = app2.auth();
       try { await a2.setPersistence(FB.auth.Auth.Persistence.NONE); let u = null, code = "";
         for (let k = 0; k < 6 && !u; k++) { const n = new Uint32Array(1); crypto.getRandomValues(n); code = `${pre}-${1000 + (n[0] % 9000)}`; try { u = (await a2.createUserWithEmailAndPassword(codeMail(code), password)).user; } catch (e) { if (e.code !== "auth/email-already-in-use") throw e; } }
         if (!u) throw new Error("No free code, try again");
@@ -315,7 +315,7 @@
     if (!isLocal()) { try { fs.doc("profiles/" + user.uid).set({ email: String(user.email || "").toLowerCase(), name: user.displayName || "", seen: new Date().toISOString() }, { merge: true }).catch(() => {}); } catch {} }
     const team = await access(fs, user); if (!team) await noAccess(auth, user);
     if (!isLocal() && JUST_IN) await recordLogin(fs, auth, user, team.me);
-    if (team.me) fs.doc("team/" + user.uid).onSnapshot((d) => { const t = d.exists ? d.data() : null; if (d.metadata.fromCache) return; if (!t || t.active === false || ["role", "projects", "contracts"].some((k) => JSON.stringify(t[k]) !== JSON.stringify(team.me[k]))) location.reload(); }, () => { try { sessionStorage.setItem("sl.ask", "1"); } catch {} location.reload(); });
+    if (team.me) fs.doc("team/" + user.uid).onSnapshot((d) => { const t = d.exists ? d.data() : null; if (d.metadata.fromCache) return; if (!t || t.active === false) return location.reload(); const k = (x) => JSON.stringify([x.role, x.projects, x.contracts || []]); if (k(t) !== k(team.me)) { const go = () => { const a = document.activeElement; if (document.querySelector("dialog[open]") || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return setTimeout(go, 1500); location.reload(); }; go(); } }, () => { try { sessionStorage.setItem("sl.ask", "1"); } catch {} location.reload(); });
     TEAM = team;
     if (!isLocal() && JUST_IN) await lockOffer(user);
     whenBody().then(addAccountButton);
@@ -383,6 +383,7 @@
           canEdit: async () => owner() || ["admin", "eic", "se"].includes(await myRole()),
           id: async () => uid,
           me: async () => ({ id: uid, name: R.user.email || "" }),
+          phoneApp: !isLocal(),
           profiles: async (ids) => { const P = await prof(); return Object.fromEntries((ids || []).map((i) => { const p = P.find((x) => x.id === i); return [i, { name: (i === uid && TEAM.me && TEAM.me.name) || (p && (p.name || p.email)) || "" }]; })); },
           search: async (q) => { PROFILES = null; const P = await prof(), t = String(q || "").toLowerCase(); return P.filter((p) => !t || String(p.email || "").includes(t) || String(p.name || "").toLowerCase().includes(t)).slice(0, 20).map((p) => ({ id: p.id, name: p.name || p.email, email: p.email })); },
         };
