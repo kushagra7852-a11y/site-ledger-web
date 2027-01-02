@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "3.7.0";
+  const VERSION = "3.8.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
