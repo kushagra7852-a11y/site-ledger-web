@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "4.2.0";
+  const VERSION = "4.3.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -290,7 +290,7 @@
         await FS.doc("team/" + u.uid).set({ name, role, projects, contracts: contracts || [], needLoc: !!needLoc, active: true, updatedAt: now });
         await FS.doc("codes/" + u.uid).set({ name, code, at: now });
         if (replaces) { await FS.doc("team/" + replaces).delete(); await FS.doc("codes/" + replaces).set({ replaced: u.uid }, { merge: true }); }
-        return { code };
+        return { code, uid: u.uid };
       } finally { try { await a2.signOut(); await app2.delete(); } catch {} }
     },
     async logins() { const q = await FS.collection("logins").orderBy("at", "desc").limit(50).get(); return q.docs.map((d) => d.data()); },
