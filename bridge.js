@@ -1,4 +1,4 @@
-/* Site Ledger mobile — runtime bridge.
+/* Project Management 7/11 mobile — runtime bridge.
    The app was written for the Claude artifact runtime (window.claude.use). This file provides the same
    calls on top of Firebase so the same app runs as an installable web app (PWA) and inside the
    Android / iOS shell (Capacitor):
@@ -9,7 +9,7 @@
      sample    -> not available outside Claude (AI features are hidden by the app) */
 (function () {
   "use strict";
-  const VERSION = "3.6.0";
+  const VERSION = "3.7.0";
   const CFG_KEY = "sl.firebaseConfig";
   const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -36,7 +36,7 @@
   const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
   const h = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  function screen(html) { const old = document.querySelector(".slb-ov"); if (old) old.remove(); const el = h(`<div class="slb-ov" role="dialog" aria-modal="true"><div class="slb-card"><div class="slb-brand"><i></i>Site Ledger</div>${html}</div></div>`); (document.body || document.documentElement).appendChild(el); return el; }
+  function screen(html) { const old = document.querySelector(".slb-ov"); if (old) old.remove(); const el = h(`<div class="slb-ov" role="dialog" aria-modal="true"><div class="slb-card"><div class="slb-brand"><i></i>Project Management 7/11</div>${html}</div></div>`); (document.body || document.documentElement).appendChild(el); return el; }
   const closeScreen = () => document.querySelector(".slb-ov")?.remove();
   const whenBody = () => new Promise((r) => (document.body ? r() : document.addEventListener("DOMContentLoaded", r, { once: true })));
 

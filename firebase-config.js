@@ -1,4 +1,4 @@
-/* Connection details of the Site Ledger server (Firebase project my-site-ledger).
+/* Connection details of the Project Management 7/11 server (Firebase project my-site-ledger).
    These are not passwords: every copy of the app carries them. Access is decided by sign-in and firestore.rules. */
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBuVurKF5ykZ8zN7pPn9Xi5BetXy7fFyyo",

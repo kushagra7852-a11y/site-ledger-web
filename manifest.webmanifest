@@ -1,6 +1,6 @@
 {
-  "name": "Site Ledger — contract & site manager",
-  "short_name": "Site Ledger",
+  "name": "Project Management 7/11",
+  "short_name": "Project Management 7/11",
   "description": "Daily site register, BOQ, measurement, machinery log, bills, EOT and investors — works offline at site.",
   "start_url": "./index.html",
   "scope": "./",
